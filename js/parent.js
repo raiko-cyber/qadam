@@ -1,0 +1,347 @@
+// Панель родителя: согласие, тест → профиль, проверка камеры, назначение задания, уведомления, отчёт.
+import { get, set, update, onChange, uid, resetAll, sweepStale, room, newRoom, joinRoom, syncStatus } from './store.js';
+import { t, lang, pick, langSwitch, bindLang, QUESTIONS, SCALE } from './i18n.js';
+import { TASKS, THEMES, INTERESTS, computeProfile, ladderFor, figureSVG } from './tasks.js';
+import { alertTone, hasKazakhVoice } from './speech.js';
+import { settings, setSetting } from './settings.js';
+import { startCamera, stopCamera, Tracker } from './vision.js';
+
+const CAMCHECK_TTL = 12 * 3600 * 1000;
+
+export function mountParent(root) {
+  const S = { tab: get('profile') ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
+  const camOk = () => { const c = get('camcheck'); return c?.ok && Date.now() - c.ts < CAMCHECK_TTL; };
+
+  function shell() {
+    const unread = (get('notes', []) || []).filter((n) => !n.read && n.type !== 'done').length;
+    const tabs = [['profile', '🧩', t('tabProfile')], ['camera', '📷', t('tabCamera')], ['task', '🎯', t('tabTask')],
+      ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['report', '📋', t('tabReport')]];
+    return `<div class="parent">
+      <header class="phead"><a class="logo" href="#">Қадам</a>
+        <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button>${langSwitch()}</header>
+      ${liveBar()}
+      <nav class="tabs">${tabs.map(([id, ic, label]) => `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${ic} <span>${label}</span></button>`).join('')}</nav>
+      <main class="pmain">${section()}</main>
+      <div class="toasts"></div></div>`;
+  }
+
+  function liveBar() {
+    const live = get('live');
+    if (!live) return `<div class="live off">🧒 ${t('live')}: ${t('liveNone')}</div>`;
+    // экран ребёнка шлёт «я на связи» каждые 5 с; 30 с тишины — честно пишем «нет связи»
+    if (Date.now() - live.ts > 30000) return `<div class="live off">🧒 ${t('live')}: ${t('offline')}</div>`;
+    const parts = [t('st_' + live.phase)];
+    if (live.taskId) parts.push(pick(TASKS[live.taskId].name));
+    if (['task', 'help'].includes(live.phase) && live.format) parts.push(t('fmt_' + live.format) + (live.phase === 'task' && live.levels ? ` · ${live.level + 1}/${live.levels}` + (live.attempt ? ` · ${t('attempt')} ${live.attempt + 1}` : '') : ''));
+    if (live.resting) parts.push('🫧 ' + t('rRest'));
+    const hint = live.issue && ['check', 'task', 'help'].includes(live.phase) ? `<div class="hint">💡 ${t('h_' + live.issue)}</div>` : '';
+    const hidden = live.hidden && ['check', 'task', 'help'].includes(live.phase) ? `<div class="hint">⚠️ ${t('hiddenWarn')}</div>` : '';
+    const ackBtn = live.phase === 'help' ? (isAcked(live.recId) ? `<div class="hint">✅ ${t('ackDone')}</div>` : `<button class="btn primary ackbtn" data-ack="${live.recId || ''}">${t('ackBtn')}</button>`) : '';
+    return `<div class="live ${live.phase === 'help' ? 'alarm' : live.phase === 'done' ? 'good' : ''}">🧒 ${t('live')}: <b>${parts.join(' · ')}</b>${hint}${hidden}${ackBtn}</div>`;
+  }
+
+  // ---------- «Иду!»: взрослый подтверждает, что идёт помогать ----------
+  const isAcked = (recId) => recId && get('ack')?.recId === recId;
+  function ack(recId) {
+    recId = recId || get('task')?.id;
+    if (!recId) return;
+    set('ack', { recId, ts: Date.now() });
+    update('notes', (n) => (n || []).map((x) => x.type === 'help' && x.recId === recId ? { ...x, read: true } : x), []);
+    document.querySelectorAll('.toast.help').forEach((el) => el.remove());
+  }
+  function bindAck(scope) { scope.querySelectorAll('[data-ack]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); ack(b.dataset.ack); }); }
+  function refreshLive() { const el = root.querySelector('.live'); if (el) { const n = htmlEl(liveBar()); el.replaceWith(n); bindAck(n); } }
+
+  function section() {
+    switch (S.tab) {
+      case 'profile': return profileSection();
+      case 'camera': return cameraSection();
+      case 'task': return taskSection();
+      case 'notes': return notesSection();
+      case 'report': return reportSection();
+    }
+  }
+
+  // ---------- профиль ----------
+  function profileSection() {
+    const consent = get('consent');
+    if (!consent) return `<section class="card"><h2>${t('consentTitle')}</h2>
+      <label class="field">${t('consentNick')}<input id="nick" maxlength="20" placeholder="Айко / Зайчик"></label>
+      <label class="check"><input type="checkbox" id="agree"> <span>${t('consentCheck')}</span></label>
+      <p class="muted small">🔒 ${t('privacyLine')}</p>
+      <button class="btn primary" id="consentBtn" disabled>${t('consentBtn')}</button></section>
+      ${syncCard()}`;
+    const p = get('profile');
+    if (!p || S.retake) {
+      return `<section class="card"><h2>${t('testTitle')}</h2><p class="muted">${t('testIntro')}</p>
+        ${QUESTIONS.map((q, i) => `<fieldset class="q"><legend><span class="qn">${i + 1}</span> <small>${pick(q.block)}</small><br>${pick(q)}</legend>
+          <div class="opts">${(q.choice ? q.options : SCALE).map((o) => `<label class="opt ${S.answers[q.id] === o.v ? 'on' : ''}"><input type="radio" name="${q.id}" value="${o.v}" ${S.answers[q.id] === o.v ? 'checked' : ''}>${pick(o)}</label>`).join('')}</div></fieldset>`).join('')}
+        <button class="btn primary" id="submitTest" ${Object.keys(S.answers).length < 6 ? 'disabled' : ''}>${t('testSubmit')}</button>
+        <p class="disclaimer">ℹ️ ${t('disclaimer')}</p></section>`;
+    }
+    const lad = ladderFor(p.format).map((f) => t('fmt_' + f)).join(' → ') + ' → 🔔';
+    const why = lang() === 'kk'
+      ? { f: '6-сұрақ және 1–2 сұрақтар бойынша', s: '1 және 2-сұрақтар бойынша', q: '4-сұрақ бойынша', w: '5-сұрақ бойынша', p: '3-сұрақ бойынша' }
+      : { f: 'по вопросу 6 и вопросам 1–2', s: 'по вопросам 1 и 2', q: 'по вопросу 4', w: 'по вопросу 5', p: 'по вопросу 3' };
+    return `<section class="card"><h2>${t('profileTitle')}${consent.nick ? ' · ' + esc(consent.nick) : ''}</h2>
+      <p class="muted">${t('helps')}:</p>
+      <dl class="prof">
+        <dt>${t('pFormat')}</dt><dd><b>${t('fmt_' + p.format)}</b><small>${why.f}</small></dd>
+        <dt>${t('pSteps')}</dt><dd><b>${t('steps' + p.steps)}</b><small>${why.s}</small></dd>
+        <dt>${t('pQuiet')}</dt><dd><b>${p.quiet ? t('yes') : t('no')}</b><small>${why.q}</small></dd>
+        <dt>${t('pWarn')}</dt><dd><b>${p.warnChanges ? t('yes') : t('no')}</b><small>${why.w}</small></dd>
+        <dt>${t('pPraise')}</dt><dd><b>${p.calmPraise ? t('praiseCalm') : t('praiseWarm')}</b><small>${why.p}</small></dd>
+        <dt>${t('pMoreTime')}</dt><dd><b>${p.moreTime ? t('sec15') : t('sec10')}</b><small>${lang() === 'kk' ? '1 және 2-сұрақтар бойынша' : 'по вопросам 1 и 2'}</small></dd>
+        <dt>${t('ladder')}</dt><dd><b>${lad}</b></dd>
+      </dl>
+      <h3>${t('pInterest')}</h3>
+      <div class="opts">${Object.entries(INTERESTS).map(([id, it]) => `<button class="opt ${(p.interest || 'star') === id ? 'on' : ''}" data-interest="${id}">${it.icon} ${pick(it)}</button>`).join('')}</div>
+      ${lang() === 'kk' && !hasKazakhVoice() ? `<p class="muted small">🔈 ${t('kkVoiceMissing')}</p>` : ''}
+      <p class="disclaimer">ℹ️ ${t('disclaimer')}</p>
+      <button class="btn outline" id="retake">↻ ${t('retake')}</button></section>
+      ${syncCard()}
+      ${designCard()}
+      <section class="card tips"><h2>💚 ${t('tipsTitle')}</h2><ul>${t('tips').map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
+  }
+
+  function syncCard() {
+    const code = room(), st = syncStatus();
+    const badge = code ? `<span class="syncdot ${st}">●</span> ${t(st === 'on' ? 'syncOn' : st === 'connecting' ? 'syncConnecting' : 'syncOff')}` : '';
+    return `<section class="card" id="syncCard"><h2>📱 ${t('syncTitle')} ${badge ? '<small class="muted">' + badge + '</small>' : ''}</h2>
+      ${code ? `<div class="roomcode">${t('syncCode')}: <b>${code}</b></div>
+        <p class="muted small">${location.origin}${location.pathname}#parent</p>
+        <button class="btn outline small" id="syncLeave">${t('syncLeave')}</button>`
+      : `<p class="muted">${t('syncIntro')}</p>
+        <div class="syncrow"><button class="btn primary" id="syncCreate">${t('syncCreate')}</button>
+        <input id="syncInput" maxlength="6" placeholder="${t('syncCodePh')}" autocapitalize="characters"><button class="btn outline" id="syncJoin">${t('syncJoin')}</button></div>
+        <p class="muted small" id="syncErr"></p>`}
+      <p class="muted small">🔒 ${t('syncNote')}</p></section>`;
+  }
+
+  function designCard() {
+    const s = settings();
+    const group = (key, label, opts) => `<div class="srow"><b>${label}</b><div class="opts">${opts.map(([v, l]) =>
+      `<button class="opt ${s[key] === v ? 'on' : ''}" data-set="${key}:${v}">${l}</button>`).join('')}</div></div>`;
+    return `<section class="card"><h2>🎨 ${t('sDesign')}</h2>
+      ${group('sound', t('sSound'), [['off', '🔇 ' + t('sOff')], ['low', '🔉 ' + t('sLow')], ['normal', '🔊 ' + t('sNormal')]])}
+      ${group('motion', t('sMotion'), [['calm', '〰️ ' + t('sCalm')], ['off', '⏸ ' + t('sMotionOff')]])}
+      ${group('look', t('sLook'), [['calm', '🌿 ' + t('sLookCalm')], ['bright', '🌈 ' + t('sLookBright')]])}
+      ${group('skeleton', t('sSkeleton'), [['on', '〰️ ' + t('sSkOn')], ['off', '🚫 ' + t('sSkOff')]])}
+      <p class="muted small">${t('sNote')}</p></section>`;
+  }
+
+  // ---------- камера ----------
+  function cameraSection() {
+    const c = S.camState;
+    const row = (ok, label) => `<li class="${ok == null ? '' : ok ? 'yes' : 'no'}">${ok == null ? '○' : ok ? '✓' : '✗'} ${label}</li>`;
+    return `<section class="card"><h2>${t('camTitle')}</h2><p class="muted">${t('camIntro')}</p>
+      <div class="camcheck">
+        <div class="camwrap big" ${S.cam ? '' : 'hidden'}><video id="pv" playsinline muted></video><canvas id="pc"></canvas></div>
+        <ul class="checks">
+          ${row(S.cam || (!S.camErr && camOk()) ? true : S.camErr ? false : null, t('chkAccess'))}
+          ${row(c?.checks.light, t('chkLight'))}
+          ${row(c?.checks.body, t('chkBody'))}
+          ${row(c?.checks.head, t('chkHead'))}
+          ${row(c?.checks.dist, t('chkDist'))}
+        </ul>
+      </div>
+      <div class="hint big" id="camHint">${S.camErr ? '⚠️ ' + t('e_' + S.camErr) : c?.issue ? '💡 ' + t('h_' + c.issue) : camOk() ? '✅ ' + t('camOk') : ''}</div>
+      ${S.cam ? `<button class="btn outline" id="camStop">${t('camStop')}</button>` : `<button class="btn primary" id="camStart">📷 ${t('camStart')}</button>`}
+      <p class="muted small">🔒 ${t('privacyLine')}</p></section>`;
+  }
+  async function camStart() {
+    S.camErr = null; S.camState = null;
+    S.cam = { okFrames: 0 }; render();
+    const video = root.querySelector('#pv');
+    try {
+      S.cam.stream = await startCamera(video);
+      S.cam.video = video;
+      S.cam.tracker = new Tracker(video, root.querySelector('#pc'), ({ quality }) => {
+        S.camState = quality;
+        S.cam.okFrames = quality.ok ? S.cam.okFrames + 1 : 0;
+        if (S.cam.okFrames === 20) {
+          set('camcheck', { ok: true, ts: Date.now() });
+          setTimeout(() => { camStop(); render(); }, 1500);   // проверка прошла — освобождаем камеру для экрана ребёнка
+        }
+        updateCamUI();
+      });
+      await S.cam.tracker.start().catch(() => { throw { code: 'model' }; });
+    } catch (e) {
+      camStop(); S.camErr = e.code || 'unsupported'; render();
+    }
+  }
+  function camStop() {
+    if (!S.cam) return;
+    S.cam.tracker?.stop(); stopCamera(S.cam.stream, S.cam.video); S.cam = null;
+  }
+  function updateCamUI() {
+    // точечно обновляем чек-лист, не пересоздавая видео
+    const wrap = document.createElement('div'); wrap.innerHTML = cameraSection();
+    const checks = root.querySelector('.checks'); if (checks) checks.innerHTML = wrap.querySelector('.checks').innerHTML;
+    const hint = root.querySelector('#camHint'); if (hint) hint.innerHTML = wrap.querySelector('#camHint').innerHTML;
+  }
+
+  // ---------- задание ----------
+  function taskSection() {
+    const p = get('profile'), tk = get('task');
+    const block = !p ? t('needProfile') : !camOk() ? t('needCam') : '';
+    const active = tk && ['assigned', 'active', 'help'].includes(tk.status);
+    return `<section class="card"><h2>${t('taskTitle')}</h2>
+      ${block ? `<div class="hint big">⚠️ ${block}</div>` : ''}
+      ${active ? `<div class="current">${t('current')}: <b>${TASKS[tk.taskId].icon} ${pick(TASKS[tk.taskId].name)}</b> — ${statusLabel(tk.status)}
+        <button class="btn small outline" id="cancelTask">${t('cancelTask')}</button></div>` : ''}
+      ${Object.entries(THEMES).map(([th, T]) => `<h3 class="themeh" data-theme="${th}">${T.icon} ${pick(T)}</h3><div class="tasklist" data-theme="${th}">
+        ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, tsk]) => `<div class="taskcard">
+        <div class="figure small">${figureSVG(id)}</div><h3>${tsk.icon} ${pick(tsk.name)}</h3>
+        <p class="muted">«${pick(tsk.say)}»</p>
+        <button class="btn primary" data-assign="${id}" ${block || active ? 'disabled' : ''}>${t('assign')}</button></div>`).join('')}</div>
+        ${th === 'hygiene' ? `<p class="muted small">🪥 ${t('hygieneNote')}</p>` : ''}`).join('')}
+      <p class="muted small">📷 ${lang() === 'kk' ? 'Тапсырма тек камера қимылды танығанда ғана орындалды деп есептеледі.' : 'Задание засчитывается только когда камера распознала движение.'}</p></section>`;
+  }
+  function statusLabel(s) {
+    return { assigned: t('st_ready'), active: t('st_task'), help: t('rHelp'), done: t('rDone'), ended: t('rStopped') }[s] || s;
+  }
+  function assign(id) {
+    set('task', { id: uid(), taskId: id, assignedAt: Date.now(), status: 'assigned' });
+    if ('Notification' in self && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  }
+
+  // ---------- уведомления ----------
+  function notesSection() {
+    const notes = get('notes', []) || [];
+    return `<section class="card"><h2>${t('notesTitle')}</h2>
+      ${notes.length ? `<ul class="notes">${notes.map((n) => `<li class="${n.type} ${n.read ? 'read' : ''}"><span>${noteIcon(n)}</span>
+        <div><b>${noteText(n)}</b><small>${fmtTime(n.ts)}${n.taskId ? ' · ' + pick(TASKS[n.taskId].name) : ''}</small></div>
+        ${n.type === 'help' && !n.read && !isAcked(n.recId) && get('task')?.id === n.recId ? `<button class="btn small primary" data-ack="${n.recId}">${t('ackBtn')}</button>` : ''}</li>`).join('')}</ul>
+        <button class="btn outline" id="markRead">${t('markRead')}</button>` : `<p class="muted">${t('notesEmpty')}</p>`}</section>`;
+  }
+  const noteIcon = (n) => ({ help: '🆘', camera: '📷', done: '⭐' }[n.type] || '🔔');
+  function noteText(n) {
+    if (n.type === 'help') return t(n.reason === 'button' ? 'n_help_button' : 'n_help_ladder');
+    if (n.type === 'camera') return t('n_camera') + ': ' + t('e_' + n.reason.split(':')[1]);
+    if (n.type === 'done') return t('n_done') + (n.reason === 'withHelp' ? ' (' + t('rDoneHelp').toLowerCase() + ')' : '');
+    return '';
+  }
+
+  // ---------- отчёт ----------
+  function reportSection() {
+    const log = (get('log', []) || []).slice().reverse();
+    const self = log.filter((r) => r.result === 'done');
+    const withHelp = log.filter((r) => r.result === 'done_help');
+    const notDone = log.filter((r) => ['help', 'stopped'].includes(r.result));
+    const byFmt = {};
+    self.forEach((r) => { byFmt[r.format] = (byFmt[r.format] || 0) + 1; });
+    const best = self.length >= 3 ? Object.entries(byFmt).sort((a, b) => b[1] - a[1])[0] : null;
+    const label = (r) => ({ done: t('rDone'), done_help: t('rDoneHelp'), help: t('rHelp'), active: t('rActive'), stopped: t('rStopped') }[r.result] || r.result);
+    return `<section class="card"><h2>${t('reportTitle')}${get('consent')?.nick ? ' · ' + esc(get('consent').nick) : ''}</h2>
+      <div class="kpis four"><div><b>${self.length}</b><span>${t('kSelf')}</span></div><div><b>${withHelp.length}</b><span>${t('kWithHelp')}</span></div>
+        <div><b>${notDone.length}</b><span>${t('kNotDone')}</span></div>
+        <div><b>${best ? t('fmt_' + best[0]) : '—'}</b><span>${t('helps')}${best ? '' : '<br>' + t('fewData')}</span></div></div>
+      ${log.length ? `<table class="rep"><thead><tr><th>${lang() === 'kk' ? 'Уақыты' : 'Время'}</th><th>${t('tabTask')}</th><th>${lang() === 'kk' ? 'Нәтиже' : 'Результат'}</th><th>${t('worked')}</th><th>${t('tries')}</th></tr></thead><tbody>
+        ${log.map((r) => `<tr class="r-${r.result}"><td>${fmtTime(r.startedAt || r.assignedAt)}</td><td>${TASKS[r.taskId] ? TASKS[r.taskId].icon + ' ' + pick(TASKS[r.taskId].name) : ''}${r.source === 'child' ? ` <small class="muted">(${lang() === 'kk' ? 'өзі таңдады' : 'выбрал сам'})</small>` : ''}</td>
+          <td>${label(r)}${r.rests ? ` <small class="muted">· 🫧 ${t('rRest')} ×${r.rests}</small>` : ''}</td><td>${r.format ? t('fmt_' + r.format) : '—'}</td><td>${(r.formatsTried || []).map((f) => t('fmt_' + f)).join(' → ') || '—'}</td></tr>`).join('')}</tbody></table>`
+        : `<p class="muted">${t('reportEmpty')}</p>`}
+      <p class="disclaimer">ℹ️ ${t('disclaimer')}</p>
+      <button class="btn outline danger" id="clearAll">🗑 ${t('clearDemo')}</button></section>`;
+  }
+
+  // ---------- сигнал «нужна помощь» ----------
+  function checkNewNotes() {
+    const notes = get('notes', []) || [];
+    notes.filter((n) => !S.seenNotes.has(n.id)).forEach((n) => {
+      S.seenNotes.add(n.id);
+      toast(noteIcon(n) + ' ' + noteText(n), n.type, n.recId);
+      if (n.type === 'help' || n.type === 'camera') {
+        alertTone(); navigator.vibrate?.([200, 100, 200]);
+        if ('Notification' in self && Notification.permission === 'granted' && document.hidden) {
+          try { new Notification('Қадам — ' + (lang() === 'kk' ? 'көмек керек' : 'нужна помощь'), { body: noteText(n), tag: n.id }); } catch {}
+        }
+      }
+    });
+  }
+  function toast(text, type, recId) {
+    const box = root.querySelector('.toasts'); if (!box) return;
+    const el = document.createElement('div'); el.className = 'toast ' + (type || ''); el.textContent = text;
+    if (type === 'help') { const b = document.createElement('button'); b.className = 'btn small'; b.dataset.ack = recId || ''; b.textContent = t('ackBtn'); el.appendChild(b); bindAck(el); }
+    el.onclick = () => { S.tab = 'notes'; render(); };
+    box.appendChild(el); setTimeout(() => el.remove(), type === 'help' ? 20000 : 5000);
+  }
+  // пока взрослый не нажал «Иду!», напоминаем каждые 20 секунд (не больше 10 минут)
+  setInterval(() => {
+    const tk = get('task');
+    if (!tk || tk.status !== 'help' || isAcked(tk.id)) return;
+    const n = (get('notes', []) || []).find((x) => x.type === 'help' && x.recId === tk.id);
+    if (!n || Date.now() - n.ts > 600000) return;
+    alertTone(); navigator.vibrate?.([200, 100, 200]);
+    if (!document.querySelector('.toast.help')) toast('🆘 ' + noteText(n), 'help', tk.id);
+  }, 20000);
+
+  // ---------- рендер ----------
+  function render() {
+    const toasts = root.querySelector('.toasts');
+    // во время проверки камеры не пересоздаём видео — обновляем только статус
+    if (S.cam && S.tab === 'camera' && root.querySelector('#pv')?.srcObject) {
+      refreshLive(); return;
+    }
+    root.innerHTML = shell();
+    if (toasts) root.querySelector('.toasts').replaceWith(toasts);
+    bindLang(root);
+    bindAck(root);
+    const $ = (id) => root.querySelector('#' + id);
+    root.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { if (S.tab === 'camera') camStop(); S.tab = b.dataset.tab; render(); });
+    $('openChild').onclick = () => window.open(location.pathname + '#child', 'qadam-child');
+    // профиль
+    if ($('agree')) $('agree').onchange = (e) => { $('consentBtn').disabled = !e.target.checked; };
+    if ($('consentBtn')) $('consentBtn').onclick = () => { set('consent', { nick: $('nick').value.trim().slice(0, 20), ts: Date.now() }); };
+    root.querySelectorAll('.q input').forEach((inp) => inp.onchange = () => {
+      const q = QUESTIONS.find((x) => x.id === inp.name);
+      S.answers[inp.name] = q.choice ? inp.value : Number(inp.value);
+      render();
+    });
+    if ($('submitTest')) $('submitTest').onclick = () => { S.retake = false; set('profile', { ...computeProfile(S.answers), interest: get('profile')?.interest }); };
+    root.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => { const [k, v] = b.dataset.set.split(':'); setSetting(k, v); render(); });
+    root.querySelectorAll('[data-interest]').forEach((b) => b.onclick = () => update('profile', (p) => ({ ...p, interest: b.dataset.interest })));
+    if ($('retake')) $('retake').onclick = () => { S.retake = true; S.answers = {}; render(); };
+    // камера
+    if ($('camStart')) $('camStart').onclick = camStart;
+    if ($('camStop')) $('camStop').onclick = () => { camStop(); render(); };
+    // задание
+    root.querySelectorAll('[data-assign]').forEach((b) => b.onclick = () => assign(b.dataset.assign));
+    if ($('cancelTask')) $('cancelTask').onclick = () => {
+      const tk = get('task');
+      update('log', (l) => (l || []).map((r) => r.id === tk?.id && (r.result === 'active' || r.result === 'help') ? { ...r, result: r.helpReason ? 'help' : 'stopped' } : r), []);
+      set('task', null); set('ack', null);
+    };
+    if ($('syncCreate')) $('syncCreate').onclick = () => { newRoom(); render(); };
+    if ($('syncJoin')) $('syncJoin').onclick = () => { if (!joinRoom($('syncInput').value)) $('syncErr').textContent = t('syncBad'); else render(); };
+    if ($('syncLeave')) $('syncLeave').onclick = () => { joinRoom(''); render(); };
+    if ($('markRead')) $('markRead').onclick = () => update('notes', (n) => (n || []).map((x) => ({ ...x, read: true })), []);
+    if ($('clearAll')) $('clearAll').onclick = () => { if (confirm(t('clearDemo') + '?')) { resetAll(); S.tab = 'profile'; S.answers = {}; } };
+  }
+
+  onChange((k) => {
+    if (k === 'notes' || k === '*') checkNewNotes();
+    if (k === 'live' || k === 'ack') { refreshLive(); if (k === 'live') return; }
+    if (k === '_sync') { if (!S.cam) render(); return; }
+    if (S.cam && k !== 'lang') return;   // не мешаем проверке камеры
+    if (k === 'profile' && S.tab === 'profile') S.retake = false;
+    render();
+  });
+  // Страховка для фоновой вкладки: раз в 1,5 с сверяемся с хранилищем.
+  let sigLive = '', sigData = '';
+  setInterval(() => {
+    checkNewNotes();
+    const l = get('live'); const nowLive = JSON.stringify([l?.phase, l?.issue, l?.level, l?.attempt, l?.resting, l?.hidden, get('ack'), l && Date.now() - l.ts > 30000]);
+    if (nowLive !== sigLive) { sigLive = nowLive; refreshLive(); }
+    // фоновая вкладка могла пропустить изменения — перерисовываем разделы, если данные поменялись
+    const lg = get('log', []) || [];
+    const nowData = JSON.stringify([get('task'), lg.length, lg[lg.length - 1]?.result, get('profile')?.ts, get('profile')?.interest, !!get('consent'), get('settings'), (get('notes', []) || []).length]);
+    if (nowData !== sigData) { const first = !sigData; sigData = nowData; if (!first && !S.cam && !document.activeElement?.matches('input')) render(); }
+  }, 1500);
+  sweepStale();
+  render();
+}
+
+const htmlEl = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtTime = (ts) => ts ? new Date(ts).toLocaleString(lang() === 'kk' ? 'kk-KZ' : 'ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
