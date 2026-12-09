@@ -270,7 +270,7 @@ export function mountChild(root) {
     const p = document.createElement('p'); p.className = 'steps-note'; p.textContent = done.length ? t('stepsSub') : t('stepsEmpty'); box.append(p);
     const x = document.createElement('button'); x.className = 'btn primary huge'; x.id = 'stepsClose'; x.textContent = t('close'); x.onclick = () => ov.remove();
     box.append(x); ov.append(box); root.append(ov); x.focus();
-    speak({ ru: done.length ? 'Смотри, сколько светлячков ты зажёг!' : 'Сделай задание — и загорится светлячок.', kk: done.length ? 'Қара, қанша жарқырауық жақтың!' : 'Тапсырманы жаса — жарқырауық жанады.' }, lang(), { quiet: true });
+    speak(done.length ? { ru: 'Смотри, сколько светлячков ты зажёг!', kk: 'Қара, қанша жарқырауық жақтың!' } : { ru: 'Сделай задание — и загорится светлячок.', kk: 'Тапсырманы жаса — жарқырауық жанады.' }, lang(), { quiet: true });
   }
   function askExit(target) { S.exitTarget = target; root.querySelector('.exitov').hidden = false; }
   // «Назад»/«Домой»/системная «назад» во время задания не выкидывают сразу — сначала вопрос «Закончить?»
