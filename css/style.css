@@ -329,3 +329,9 @@ body[data-motion="off"] .skybg::after,body[data-motion="off"] .skybg i{animation
 .tagline{color:#FFFFFF;font-weight:600;text-shadow:0 1px 8px #2A246199}
 .cfull .center{background:#FBF8FFE0;border-radius:28px;padding:22px 24px;max-width:780px;margin:12px auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 8px 28px #2A246122}
 .cfull .theme{background:#FBF8FFE0;border-radius:24px;padding:12px 16px;max-width:980px;margin:12px auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+/* «Попробовать сразу» — главная кнопка главной страницы */
+.demo-go{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;border-radius:24px;padding:18px 24px;cursor:pointer;
+  background:linear-gradient(180deg,#FFF8E6,#F6DFA9);color:var(--night);box-shadow:0 8px 26px #2A246140,0 0 0 4px #FFF4DC66;transition:transform .3s ease}
+.demo-go b{font-size:1.45rem;font-weight:900} .demo-go small{color:#4A4470;font-size:.95rem}
+.demo-go:hover{transform:translateY(-2px)} .demo-go:active{transform:scale(.98)}

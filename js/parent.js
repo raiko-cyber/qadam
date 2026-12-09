@@ -74,7 +74,8 @@ export function mountParent(root) {
       ${syncCard()}`;
     const p = get('profile');
     if (!p || S.retake) {
-      return `<section class="card"><h2>${t('testTitle')}</h2><p class="muted">${t('testIntro')}</p>
+      return `<section class="card"><h2>${t('testTitle')}</h2><p class="muted">${t('testIntro')} ${t('orLater')}</p>
+        ${p ? '' : `<button class="btn outline" id="skipTest">⏭ ${t('skipTest')}</button>`}
         ${QUESTIONS.map((q, i) => `<fieldset class="q"><legend><span class="qn">${i + 1}</span> <small>${pick(q.block)}</small><br>${pick(q)}</legend>
           <div class="opts">${(q.choice ? q.options : SCALE).map((o) => `<label class="opt ${S.answers[q.id] === o.v ? 'on' : ''}"><input type="radio" name="${q.id}" value="${o.v}" ${S.answers[q.id] === o.v ? 'checked' : ''}>${pick(o)}</label>`).join('')}</div></fieldset>`).join('')}
         <button class="btn primary" id="submitTest" ${Object.keys(S.answers).length < 6 ? 'disabled' : ''}>${t('testSubmit')}</button>
@@ -85,6 +86,7 @@ export function mountParent(root) {
       ? { f: '6-сұрақ және 1–2 сұрақтар бойынша', s: '1 және 2-сұрақтар бойынша', q: '4-сұрақ бойынша', w: '5-сұрақ бойынша', p: '3-сұрақ бойынша' }
       : { f: 'по вопросу 6 и вопросам 1–2', s: 'по вопросам 1 и 2', q: 'по вопросу 4', w: 'по вопросу 5', p: 'по вопросу 3' };
     return `<section class="card"><h2>${t('profileTitle')}${consent.nick ? ' · ' + esc(consent.nick) : ''}</h2>
+      ${p.skipped ? `<div class="hint">💡 ${t('skipNote')}</div>` : ''}
       <p class="muted">${t('helps')}:</p>
       <dl class="prof">
         <dt>${t('pFormat')}</dt><dd><b>${t('fmt_' + p.format)}</b><small>${why.f}</small></dd>
@@ -316,6 +318,7 @@ export function mountParent(root) {
     if ($('submitTest')) $('submitTest').onclick = () => { S.retake = false; set('profile', { ...computeProfile(S.answers), interest: get('profile')?.interest }); };
     root.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => { const [k, v] = b.dataset.set.split(':'); setSetting(k, v); render(); });
     root.querySelectorAll('[data-interest]').forEach((b) => b.onclick = () => update('profile', (p) => ({ ...p, interest: b.dataset.interest })));
+    if ($('skipTest')) $('skipTest').onclick = () => set('profile', { format: 'mixed', steps: 1, quiet: true, warnChanges: true, calmPraise: true, moreTime: true, skipped: true, ts: Date.now() });
     if ($('retake')) $('retake').onclick = () => { S.retake = true; S.answers = {}; render(); };
     // камера
     if ($('camStart')) $('camStart').onclick = camStart;

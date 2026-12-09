@@ -3,7 +3,7 @@ import { mountParent } from './parent.js';
 import { mountTeacher } from './teacher.js';
 import { startClassLink } from './classlink.js';
 import { t, langSwitch, bindLang } from './i18n.js';
-import { onChange, connectRoom } from './store.js';
+import { onChange, connectRoom, get, set } from './store.js';
 import { applySettings } from './settings.js';
 import { mascotSVG } from './mascot.js';
 
@@ -19,6 +19,7 @@ function home() {
       <div class="hero-row">${mascotSVG('hero-mascot')}<div><div class="logo-big">Қадам</div><div class="slogan">QaDam · ${t('slogan')}</div></div></div>
     </div>
     <p class="tagline">${t('tagline')}</p>
+    <button class="demo-go" id="demoGo"><b>▶ ${t('demoBtn')}</b><small>${t('demoSub')}</small></button>
     <div class="choices">
       <a class="choice" href="#parent"><span>👩‍👧</span><b>${t('iAmParent')}</b><small>${t('iAmParentSub')}</small></a>
       <a class="choice" href="#teacher"><span>👩‍🏫</span><b>${t('iAmTeacher')}</b><small>${t('iAmTeacherSub')}</small></a>
@@ -27,6 +28,14 @@ function home() {
     <p class="muted small">🔒 ${t('privacyLine')}</p>
     <p class="disclaimer">ℹ️ ${t('disclaimer')}</p></div>`;
   bindLang(root);
+  root.querySelector('#demoGo').onclick = startDemo;
+}
+
+/** Демо без регистрации: готовый псевдоним и спокойный профиль по умолчанию, сразу экран ребёнка. */
+function startDemo() {
+  if (!get('consent')) set('consent', { nick: 'Айко', ts: Date.now(), demo: true });
+  if (!get('profile')) set('profile', { format: 'mixed', steps: 1, quiet: true, warnChanges: true, calmPraise: true, moreTime: true, interest: 'star', skipped: true, demo: true, ts: Date.now() });
+  location.hash = '#child';
 }
 
 function route() {
