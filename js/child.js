@@ -440,6 +440,8 @@ export function mountChild(root) {
 
   onChange((k) => {
     if (['task', 'lang', 'profile', 'consent', 'lesson', 'classTasks', 'class', '*'].includes(k)) syncWithTask();
+    // мягкое сообщение от Лумика, без звука тревоги
+    if (k === 'classTasks' && (get('classTasks') || []).length && S.phase === 'idle') setTimeout(() => toast('🌟 ' + t('n_teacherKid')), 300);
     if (k === 'ack') onAck();
     if (k === 'settings') render();
   });

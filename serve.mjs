@@ -51,7 +51,9 @@ function validValue(key, v) {
   switch (key) {
     case 'live': return isObj(v) && PHASES.has(v.phase) && optId(v.taskId) && optFmt(v.format) && (v.issue == null || (typeof v.issue === 'string' && ID.test(v.issue)));
     case 'task': return isObj(v) && ID.test(String(v.taskId)) && ID.test(String(v.status));
-    case 'notes': return Array.isArray(v) && v.length <= 60 && v.every((n) => isObj(n) && ['help', 'camera', 'done'].includes(n.type) && WORD.test(String(n.reason ?? '')) && optId(n.taskId));
+    case 'notes': return Array.isArray(v) && v.length <= 60 && v.every((n) => isObj(n) && ['help', 'camera', 'done', 'teacher', 'week'].includes(n.type) && WORD.test(String(n.reason ?? '')) && optId(n.taskId)
+      && (n.taskIds == null || (Array.isArray(n.taskIds) && n.taskIds.length <= 20 && n.taskIds.every((x) => typeof x === 'string' && ID.test(x))))
+      && ['self', 'help', 'notDone'].every((f) => n[f] == null || (Number.isInteger(n[f]) && n[f] >= 0 && n[f] < 10000)));
     case 'log': return Array.isArray(v) && v.length <= 250 && v.every((r) => isObj(r) && optId(r.taskId) && ID.test(String(r.result)) && optFmt(r.format)
       && (r.rests == null || (Number.isInteger(r.rests) && r.rests >= 0 && r.rests < 1000))
       && (r.formatsTried == null || (Array.isArray(r.formatsTried) && r.formatsTried.every((f) => FMTS.has(f)))));

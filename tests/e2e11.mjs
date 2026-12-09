@@ -68,6 +68,32 @@ try {
   log('right pin opens parent:', inP); if (!inP) bad('pin did not open parent');
   await p.goto(B + '#teacher'); await p.waitForTimeout(600);
   log('teacher also gated (child device):', await p.locator('#gate').count() === 1);
+  // ---- «Нужна помощь» с планшета доходит до телефона родителя ----
+  const R = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+  const unlock = async (c) => { await c.addInitScript(() => { try { sessionStorage.setItem('qadam.adult', '1'); } catch {} }); return c; };
+  const phone = await (await unlock(await browser.newContext({ serviceWorkers:'block', viewport:{ width:390, height:844 } }))).newPage(); phone.on('pageerror', e => bad('phone: ' + e.message));
+  await phone.goto(B + '#parent');
+  await phone.evaluate((R) => { localStorage.clear(); localStorage.setItem('qadam.consent', JSON.stringify({ nick:'Алма', ts:1 }));
+    localStorage.setItem('qadam.profile', JSON.stringify({ format:'mixed', steps:1, quiet:true, ts:1 })); localStorage.setItem('qadam._room', R); }, R);
+  await phone.reload(); await phone.waitForTimeout(2500);
+  log('auto permission request:', await phone.evaluate(() => Notification.permission), '(must stay "default")');
+  const tab = await (await browser.newContext({ serviceWorkers:'block', permissions:['camera'] })).newPage(); tab.on('pageerror', e => bad('tab: ' + e.message));
+  await tab.goto(B + '#child'); await tab.evaluate((R) => { localStorage.clear(); localStorage.setItem('qadam._room', R); }, R);
+  await tab.reload(); await tab.waitForTimeout(3500);
+  await tab.click('[data-topic=clap]'); await tab.waitForTimeout(500); if (await tab.locator('#go').count()) await tab.click('#go');
+  await tab.waitForSelector('#b-help', { timeout: 20000 });
+  await tab.click('#b-help'); 
+  let got = false; for (let i = 0; i < 20 && !got; i++) { await phone.waitForTimeout(500); got = await phone.locator('.toast.help').count() > 0; }
+  log('help reached phone:', got, '| bell:', await phone.locator('#bellBtn .bell-count').innerText().catch(() => '0'));
+  if (!got) bad('help did not reach parent phone');
+  await phone.click('#bellBtn'); await phone.waitForTimeout(500);
+  const first = await phone.locator('.notes li').first().getAttribute('class');
+  log('help is first in list:', first); if (!/help/.test(first || '')) bad('help not on top');
+  await phone.screenshot({ path: D + 'n-notes.png', fullPage: true });
+  await phone.click('#quietOn'); await phone.waitForTimeout(200);
+  log('quiet hours saved:', await phone.evaluate(() => localStorage.getItem('qadam.quietHours')));
+  await phone.click('#clearNotes'); await phone.click('#confirmYes'); await phone.waitForTimeout(500);
+  log('cleared:', await phone.locator('.notes li').count() === 0);
   if (globalThis.extra) await globalThis.extra(p, ctx, log, bad);
 } catch (e) { log('FAIL', e.message); bad(e.message); }
 log('errors:', JSON.stringify(errs));

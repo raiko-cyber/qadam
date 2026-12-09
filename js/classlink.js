@@ -1,6 +1,6 @@
 // Связь устройства ребёнка с классом учителя: результаты заданий уходят в журнал учителя.
 // Передаётся только псевдоним ребёнка, задание и результат. Видео — никогда.
-import { get, set, onChange } from './store.js';
+import { get, set, update, onChange } from './store.js';
 
 const FINAL = ['done', 'done_help', 'help', 'stopped'];
 export const classInfo = () => get('class');           // { code, nick }
@@ -37,7 +37,13 @@ export async function pullTasks() {
   try {
     const d = await fetch('api/class/' + c.code, { cache: 'no-store' }).then((r) => r.json());
     const tasks = d.meta?.tasks || [];
-    if (JSON.stringify(tasks) !== JSON.stringify(get('classTasks'))) set('classTasks', tasks);
+    const prev = get('classTasks');
+    if (JSON.stringify(tasks) !== JSON.stringify(prev)) {
+      set('classTasks', tasks);
+      // «Новое задание от учителя» — родителю в уведомления (только новые задания, не при первом подключении)
+      const fresh = Array.isArray(prev) ? tasks.filter((id) => !prev.includes(id)) : [];
+      if (fresh.length) update('notes', (n) => [{ id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), ts: Date.now(), type: 'teacher', taskIds: fresh, read: false }, ...(n || [])].slice(0, 50), []);
+    }
   } catch {}
 }
 export function startClassLink() {

@@ -4,7 +4,8 @@ import { get, set } from './store.js';
 import { lang, langSwitch, bindLang, pick, t } from './i18n.js';
 import { TASKS } from './tasks.js';
 import { setClass } from './classlink.js';
-import { logout, pinSettings } from './gate.js';
+import { logout, pinSettings, confirmBox } from './gate.js';
+import { ring, bell } from './notify.js';
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 const L = {
@@ -56,6 +57,14 @@ export function mountTeacher(root) {
       // сервер мог перезапуститься (бесплатный тариф засыпает) — возвращаем ему нашу копию
       if (d.results.length < byId.size) fetch('api/class/' + c.code + '/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: c.key, results: [...byId.values()] }) }).catch(() => {});
       if (!d.meta || (d.meta.ts || 0) < (c.ts || 0)) pushMeta(c);
+      // колокольчик: новые результаты учеников (кроме первой загрузки)
+      const fresh = S.loaded ? d.results.filter((r) => !S.results.some((x) => x.id === r.id && x.result === r.result) && ['done', 'done_help', 'help'].includes(r.result)) : [];
+      S.loaded = true;
+      if (fresh.length) {
+        set('teacherNotes', [...fresh.map((r) => ({ id: r.id + r.result, ts: Date.now(), nick: String(r.nick || ''), taskId: r.taskId, result: r.result, read: false })), ...(get('teacherNotes', []) || [])].slice(0, 50));
+        const help = fresh.find((r) => r.result === 'help');
+        ring(!!help, 'Қадам — ' + t('bell'), fresh.map((r) => r.nick + ': ' + (TASKS[r.taskId] ? pick(TASKS[r.taskId].name) : '')).join(', '), 'tn');
+      }
       S.results = [...byId.values()];
       set('teacherResults', S.results.slice(-5000));
       S.updatedAt = Date.now();
@@ -96,6 +105,27 @@ export function mountTeacher(root) {
     a.download = 'qadam-journal-' + cls().code + '.csv'; a.click();
   }
 
+  /** Центр уведомлений учителя: «нужна помощь» сверху. Псевдонимы — только textContent. */
+  function teacherNotesBox(tn) {
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const box = mk('section', 'card tnotes'); box.id = 'tNotes';
+    box.append(mk('h2', null, '🔔 ' + t('bell')));
+    const list = tn.slice().sort((a, b) => ((b.result === 'help' && !b.read) - (a.result === 'help' && !a.read)) || b.ts - a.ts);
+    if (!list.length) box.append(mk('p', 'muted', t('tNotesEmpty')));
+    const ul = mk('ul', 'notes');
+    for (const n of list) {
+      const li = mk('li', (n.result === 'help' ? 'help' : 'done') + (n.read ? ' read' : ''));
+      li.append(mk('span', null, n.result === 'help' ? '🆘' : n.result === 'done' ? '✅' : '🤝'));
+      const d = mk('div'); d.append(mk('b', null, n.nick + ' — ' + (n.result === 'help' ? t('tn_help') : t('tn_done')) + (TASKS[n.taskId] ? ': ' + pick(TASKS[n.taskId].name) : '')), mk('small', null, new Date(n.ts).toTimeString().slice(0, 5)));
+      li.append(d); ul.append(li);
+    }
+    box.append(ul);
+    const row = mk('div', 'opts');
+    const read = mk('button', 'btn outline', t('markRead')); read.id = 'tRead'; read.onclick = () => { set('teacherNotes', tn.map((n) => ({ ...n, read: true }))); render(); };
+    const clr = mk('button', 'btn outline danger', '🗑 ' + t('clearAll')); clr.id = 'tClear'; clr.onclick = () => confirmBox(t('clearQ'), t('clearAll'), t('exitNo'), () => { set('teacherNotes', []); render(); });
+    row.append(read, clr); box.append(row);
+    return box;
+  }
   function render() {
     const c = cls();
     if (!c) {
@@ -108,6 +138,9 @@ export function mountTeacher(root) {
       bindLang(root);
     root.querySelector('#logoutBtn').onclick = () => logout('teacher');
     root.querySelector('.pmain').append(pinSettings('teacher'));
+    const tn = get('teacherNotes', []) || [];
+    root.querySelector('.phead').insertBefore(bell(tn.filter((n) => !n.read).length, () => { S.showNotes = !S.showNotes; render(); }), root.querySelector('#logoutBtn'));
+    if (S.showNotes) root.querySelector('.pmain').prepend(teacherNotesBox(tn));
       root.querySelector('#logoutBtn').onclick = () => logout('teacher');
       root.querySelector('#create').onclick = () => {
         const code = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => ALPH[x % ALPH.length]).join('');

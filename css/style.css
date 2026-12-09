@@ -709,3 +709,14 @@ body[data-motion="off"] #app.fadein{animation:none}
 .confirm-box{background:#FBF8FF;border-radius:28px;padding:22px;text-align:center;max-width:520px;width:100%} .confirm-box h2{color:var(--night)}
 .phead .logoutbtn{min-height:44px}
 .pincard input{font-size:1.4rem;letter-spacing:.4em;max-width:160px}
+
+/* ===== Уведомления ===== */
+.bellbtn{position:relative;min-height:44px;min-width:48px}
+.bell-count{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#E0533D;color:#fff;font-size:.8rem;display:grid;place-items:center}
+.notes .readone{min-width:48px;min-height:44px;margin-left:auto}
+.notes li.help:not(.read){box-shadow:inset 4px 0 0 #E0533D}
+.notes li.teacher span,.notes li.week span{font-size:1.4rem}
+.notifset .quietrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.notifset .quiettimes{display:flex;gap:8px;align-items:center}
+.notifset input[type=time]{min-height:44px;font:inherit;padding:4px 8px;border-radius:10px;border:1px solid #CFC6F0}
+.btn.danger{color:#B4532A}

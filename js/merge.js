@@ -2,7 +2,7 @@
 // Используется и в браузере, и на сервере.
 export const MERGE_KEYS = ['log', 'notes'];
 function pick(key, a, b) {                 // a — пришедшая запись, b — уже сохранённая
-  if (key === 'notes') return { ...b, ...a, read: !!(a.read || b.read) };
+  if (key === 'notes') return { ...b, ...a, read: !!(a.read || b.read), gone: !!(a.gone || b.gone) };   // «очищено» на одном устройстве — очищено везде
   const ta = Number(a.endedAt) || 0, tb = Number(b.endedAt) || 0;
   if (tb > ta) return b;
   if (ta > tb) return a;

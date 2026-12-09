@@ -11,7 +11,8 @@ import { settings, setSetting } from './settings.js';
 import { startCamera, stopCamera, Tracker } from './vision.js';
 import { fillMeetCard } from './radar.js';
 import { parseHash, renderNav } from './nav.js';
-import { logout, pinSettings } from './gate.js';
+import { logout, pinSettings, confirmBox } from './gate.js';
+import { ring, bell, notifySettings } from './notify.js';
 
 const CAMCHECK_TTL = 12 * 3600 * 1000;
 
@@ -23,7 +24,7 @@ export function mountParent(root) {
   const camOk = () => { const c = get('camcheck'); return c?.ok && age('camcheck') < CAMCHECK_TTL; };
 
   function shell() {
-    const unread = (get('notes', []) || []).filter((n) => !n.read && n.type !== 'done').length;
+    const unread = (get('notes', []) || []).filter((n) => !n.read && !n.gone && n.type !== 'done').length;
     const tabs = [['profile', '🧩', t('tabProfile')], ['camera', '📷', t('tabCamera')], ['task', '🎯', t('tabTask')],
       ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['report', '📋', t('tabReport')]];
     return `<div class="parent">
@@ -233,23 +234,25 @@ export function mountParent(root) {
   }
   function assign(id) {
     set('task', { id: uid(), taskId: id, assignedAt: Date.now(), status: 'assigned' });
-    if ('Notification' in self && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   }
 
   // ---------- уведомления ----------
   function notesSection() {
-    const notes = get('notes', []) || [];
+    // «нужна помощь» (непрочитанные) — всегда сверху, дальше по времени
+    const notes = (get('notes', []) || []).filter((n) => !n.gone).sort((a, b) => ((b.type === 'help' && !b.read) - (a.type === 'help' && !a.read)) || b.ts - a.ts);
     return `<section class="card"><h2>${t('notesTitle')}</h2>
       ${notes.length ? `<ul class="notes">${notes.map((n) => `<li class="${esc(n.type)} ${n.read ? 'read' : ''}"><span>${noteIcon(n)}</span>
         <div><b>${esc(noteText(n))}</b><small>${fmtTime(n.ts)}${TASKS[n.taskId] ? ' · ' + pick(TASKS[n.taskId].name) : ''}</small></div>
-        ${n.type === 'help' && !n.read && !isAcked(n.recId) && get('task')?.id === n.recId ? `<button class="btn small primary" data-ack="${esc(n.recId)}">${t('ackBtn')}</button>` : ''}</li>`).join('')}</ul>
-        <button class="btn outline" id="markRead">${t('markRead')}</button>` : `<p class="muted">${t('notesEmpty')}</p>`}</section>`;
+        ${n.type === 'help' && !n.read && !isAcked(n.recId) && get('task')?.id === n.recId ? `<button class="btn small primary" data-ack="${esc(n.recId)}">${t('ackBtn')}</button>` : ''}${!n.read ? `<button class="btn small ghost readone" data-read="${esc(n.id)}" aria-label="${t('readOne')}">✓</button>` : ''}</li>`).join('')}</ul>
+        <div class="opts"><button class="btn outline" id="markRead">${t('markRead')}</button><button class="btn outline danger" id="clearNotes">🗑 ${t('clearAll')}</button></div>` : `<p class="muted">${t('notesEmpty')}</p>`}</section>`;
   }
-  const noteIcon = (n) => ({ help: '🆘', camera: '📷', done: '⭐' }[n.type] || '🔔');
+  const noteIcon = (n) => ({ help: '🆘', camera: '📷', done: '⭐', teacher: '👩‍🏫', week: '📅' }[n.type] || '🔔');
   function noteText(n) {
     if (n.type === 'help' && String(n.reason || '').startsWith('card:')) { const c = CARD_BY_ID[String(n.reason).slice(5)]; return '💬 ' + (lang() === 'kk' ? 'Бала карточканы басты' : 'Ребёнок нажал карточку') + (c ? ': «' + pick(c.say) + '»' : ''); }
     if (n.type === 'help') return t(n.reason === 'button' ? 'n_help_button' : 'n_help_ladder');
     if (n.type === 'camera') return t('n_camera') + ': ' + t('e_' + String(n.reason || '').split(':')[1]);
+    if (n.type === 'teacher') return t('n_teacher') + (Array.isArray(n.taskIds) ? ': ' + n.taskIds.filter((id) => TASKS[id]).map((id) => pick(TASKS[id].name)).join(', ') : '');
+    if (n.type === 'week') return t('n_week') + ': ' + t('n_weekText').replace('{a}', Number(n.self) || 0).replace('{b}', Number(n.help) || 0).replace('{c}', Number(n.notDone) || 0);
     if (n.type === 'done') return t('n_done') + (n.reason === 'withHelp' ? ' (' + t('rDoneHelp').toLowerCase() + ')' : '');
     return '';
   }
@@ -279,15 +282,11 @@ export function mountParent(root) {
   // ---------- сигнал «нужна помощь» ----------
   function checkNewNotes() {
     const notes = get('notes', []) || [];
-    notes.filter((n) => !S.seenNotes.has(n.id)).forEach((n) => {
+    notes.filter((n) => !S.seenNotes.has(n.id) && !n.gone).forEach((n) => {
       S.seenNotes.add(n.id);
       toast(noteIcon(n) + ' ' + noteText(n), n.type, n.recId);
-      if (n.type === 'help' || n.type === 'camera') {
-        alertTone(); navigator.vibrate?.([200, 100, 200]);
-        if ('Notification' in self && Notification.permission === 'granted' && document.hidden) {
-          try { new Notification('Қадам — ' + (lang() === 'kk' ? 'көмек керек' : 'нужна помощь'), { body: noteText(n), tag: n.id }); } catch {}
-        }
-      }
+      const urgent = n.type === 'help' || n.type === 'camera';
+      ring(urgent, 'Қадам — ' + (n.type === 'help' ? (lang() === 'kk' ? 'көмек керек' : 'нужна помощь') : t('bell')), noteText(n), n.id);
     });
   }
   function toast(text, type, recId) {
@@ -318,6 +317,17 @@ export function mountParent(root) {
   }
   const onHash = () => { const { base, sub } = parseHash(); if (base !== 'parent') return removeEventListener('popstate', onHash); const tab = sub.split('/')[0]; setTab(TABS.includes(tab) ? tab : (get('profile') ? 'task' : 'profile'), false); };
   addEventListener('popstate', onHash);
+  // «Итог недели»: раз в 7 дней, если за неделю были задания
+  (function weekSummary() {
+    if (!get('consent')) return;
+    const WEEK = 7 * 864e5, now = Date.now(), notes = get('notes', []) || [];
+    if (notes.some((n) => n.type === 'week' && now - n.ts < WEEK)) return;
+    const wk = (get('log', []) || []).filter((r) => now - (r.startedAt || 0) < WEEK && r.result !== 'active');
+    if (!wk.length) return;
+    S.seenNotes.add('week-pending');
+    update('notes', (n) => [{ id: uid(), ts: now, type: 'week', read: false, self: wk.filter((r) => r.result === 'done').length,
+      help: wk.filter((r) => r.result === 'done_help').length, notDone: wk.filter((r) => ['help', 'stopped'].includes(r.result)).length }, ...(n || [])].slice(0, 50), []);
+  })();
   if (parseHash().sub.split('/')[0] !== S.tab) { history.replaceState(null, '', '#parent/' + S.tab); renderNav(); }
   function render() {
     const toasts = root.querySelector('.toasts');
@@ -371,6 +381,11 @@ export function mountParent(root) {
     if ($('syncJoin')) $('syncJoin').onclick = () => { if (!joinRoom($('syncInput').value)) $('syncErr').textContent = t('syncBad'); else render(); };
     if ($('syncLeave')) $('syncLeave').onclick = () => { joinRoom(''); render(); };
     if ($('markRead')) $('markRead').onclick = () => update('notes', (n) => (n || []).map((x) => ({ ...x, read: true })), []);
+    root.querySelectorAll('[data-read]').forEach((b) => b.onclick = () => update('notes', (n) => (n || []).map((x) => x.id === b.dataset.read ? { ...x, read: true } : x), []));
+    if ($('clearNotes')) $('clearNotes').onclick = () => confirmBox(t('clearQ'), t('clearAll'), t('exitNo'), () => update('notes', (n) => (n || []).map((x) => ({ ...x, read: true, gone: true })), []));
+    if (S.tab === 'notes') root.querySelector('.pmain').append(notifySettings(render));
+    const unreadN = (get('notes', []) || []).filter((n) => !n.read && !n.gone).length;
+    root.querySelector('.phead').insertBefore(bell(unreadN, () => setTab('notes')), $('logoutBtn'));
     if ($('clearAll')) $('clearAll').onclick = () => { if (confirm(t('clearDemo') + '?')) { resetAll(); S.tab = 'profile'; S.answers = {}; } };
   }
 
