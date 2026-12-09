@@ -70,6 +70,9 @@ export function mountChild(root) {
   // на уроке у учителя лимит и звёзды считаются для каждого ученика отдельно
   const pupil = () => get('class')?.nick || null;
   const recentSelf = () => (get('log', []) || []).filter((r) => r.source === 'child' && (!pupil() || r.nick === pupil()) && Date.now() - (r.startedAt || 0) < SESSION_WINDOW).length;
+  // сколько заданий ребёнок (или этот ученик на уроке) сделал сегодня — после 3 открывается игра-награда
+  const doneTodayCount = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return (get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= d.getTime() && (!pupil() || r.nick === pupil())).length; };
+  const airBtn = () => doneTodayCount() >= 3 ? `<a class="btn primary huge air-go" href="games/air-strings.html">🎻 ${t('airGo')}</a>` : '';
   const starsNow = () => pupil() ? (get('log', []) || []).filter((r) => r.nick === pupil() && ['done', 'done_help'].includes(r.result)).length : get('stars', 0);
   function chooseTask(id) {
     if (recentSelf() >= SESSION_LIMIT) { render(); return; }
@@ -276,7 +279,9 @@ export function mountChild(root) {
     const doneToday = new Set((get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= day.getTime() && (!nick || r.nick === nick)).map((r) => r.taskId));
     const teacher = ct.length ? `<div class="theme fromteacher"><h3>📌 ${t('fromTeacher')}</h3><div class="topics">
       ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
-    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span>${t('meetGo')}</a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a></div>`;
+    const left = Math.max(0, 3 - doneTodayCount());
+    const air = left ? `<span class="topic meet-go air-go locked"><span>🎻</span>${t('airLocked', { n: left })}</span>` : `<a class="topic meet-go air-go" id="airGo" href="games/air-strings.html"><span>🎻</span>${t('airGo')}</a>`;
+    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span>${t('meetGo')}</a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a>${air}</div>`;
     return teacher + meetCard + Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
       ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, x]) => `<button class="topic" data-topic="${id}"><span>${x.icon}</span>${pick(x.name)}</button>`).join('')}
       </div></div>`).join('');
@@ -306,7 +311,7 @@ export function mountChild(root) {
     switch (S.phase) {
       case 'idle':
         if (!get('consent') && !get('lesson')) { full = `<div class="center">${mascotSVG('lumik idle-lumik')}<h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
-        if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>`; break; }
+        if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>${airBtn()}</div>`; break; }
         full = `<div class="center hello">${mascotSVG('lumik idle-lumik')}<div>${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div></div>${topicsHTML()}`; break;
       case 'ready':
         full = `<div class="center"><h1>${t('newTask')}</h1>
@@ -322,7 +327,7 @@ export function mountChild(root) {
         full = S.endKind === 'later'
           ? `<div class="center"><div class="big-emoji">🌙</div><h1>${t('laterTitle')}</h1><button class="btn primary" id="fin">${t('ok')}</button></div>`
           : `<div class="center">${mascotSVG('lumik idle-lumik happy')}<h1>${t('finished')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>
-          <button class="btn primary" id="fin">${t('ok')}</button></div>`; break;
+          <button class="btn primary" id="fin">${t('ok')}</button>${airBtn()}</div>`; break;
       case 'check':
         demo = `<div class="figure still">${figureSVG(S.taskId)}</div>`;
         bottom = `<p class="instr">${t(tk.face ? 'c_face' : 'c_nobody')}</p>`; break;

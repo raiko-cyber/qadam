@@ -556,3 +556,7 @@ body[data-look="bright"] .cfull .topic>span:first-child{box-shadow:inset 0 -6px 
 .restov .breathe{background:radial-gradient(circle at 40% 35%,#FFFFFF,#E4D8FD);box-shadow:0 0 0 14px #FFFFFF33,0 0 60px #FFF1B866}
 .restov .breathe-t{color:#2B2F4A;font-weight:700}
 .bubbles-bg i{border-color:#FFFFFFAA;background:#FFFFFF33}
+
+.topic.air-go{background:linear-gradient(180deg,#3A3283,#7A62C2);color:#FFF4DC}
+.topic.air-go.locked{background:#FBF8FF;color:var(--muted);font-weight:700;font-size:1.05rem;box-shadow:inset 0 0 0 2px #E4DCF2;cursor:default}
+.btn.air-go{display:inline-block;margin-top:12px;text-decoration:none;background:linear-gradient(180deg,#3A3283,#7A62C2)}
