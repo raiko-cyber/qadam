@@ -622,3 +622,6 @@ html{background:#2A2461}
 
 .meet-go .tg-t{font-size:1.1rem;font-weight:800;line-height:1.25;width:auto;height:auto}
 .meet-go .tg-t small{font-size:.8rem;margin-top:2px}
+
+.cfull .topic.meet-go span.tg-t,body[data-look="bright"] .cfull .topic.meet-go span.tg-t{font-size:1.1rem}
+.cfull .topic.meet-go span.tg-t small{font-size:.8rem}
