@@ -608,3 +608,5 @@ html{background:#2A2461}
   .stage .pane h2,.stage .pane h3,.stage .pane .ph{font-size:.95rem;margin:2px 4px 6px}
   .stage .pane video,.stage .pane canvas,.stage .pane svg.fig{max-height:46vh}
 }
+
+#stIn{text-transform:none;letter-spacing:normal;min-width:220px;flex:1}
