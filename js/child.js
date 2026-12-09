@@ -6,6 +6,21 @@ import { TASKS, THEMES, instructionMap, figureSVG, demoHTML, ladderFor, mediaRea
 import { speak, stopSpeech, chime, melody } from './speech.js';
 import { settings } from './settings.js';
 import { startCamera, stopCamera, Tracker, makeDetector } from './vision.js';
+import { mascotSVG } from './mascot.js';
+
+/** Награда-сценка по интересу ребёнка: 2–3 секунды мягкого движения, без вспышек. */
+export function rewardScene(interest, icon) {
+  const lumik = mascotSVG('lumik rs-lumik');
+  switch (interest) {
+    case 'star': return `<div class="rscene rs-star"><svg viewBox="0 0 300 200" class="constel"><polyline points="40,150 85,95 140,120 175,55 225,80 260,35" class="cl-line"/>${[[40,150],[85,95],[140,120],[175,55],[225,80],[260,35]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="7" class="cl-dot" style="animation-delay:${i * 0.35}s"/>`).join('')}</svg>${lumik}</div>`;
+    case 'space': return `<div class="rscene rs-space"><span class="rocket">🚀</span><i class="trail"></i>${lumik}</div>`;
+    case 'train': return `<div class="rscene rs-train"><span class="train">🚂🚃🚃<i class="puff"></i><i class="puff p2"></i></span>${lumik}</div>`;
+    case 'cars': return `<div class="rscene rs-train"><span class="train">🚗</span>${lumik}</div>`;
+    case 'water': return `<div class="rscene rs-water">${'<i class="bub"></i>'.repeat(7)}${lumik}</div>`;
+    case 'music': return `<div class="rscene rs-music"><span class="note">♪</span><span class="note n2">♫</span><span class="note n3">♪</span><span class="note n4">♬</span>${lumik}</div>`;
+    default: return `<div class="rscene rs-parade"><span class="parade">${icon}</span><span class="parade p2">${icon}</span><span class="parade p3">${icon}</span>${lumik}</div>`;
+  }
+}
 
 const ATTEMPT_MS = 10000;          // 10 с без нужного движения = неудачная попытка (15 с — «больше времени»)
 const ATTEMPTS_PER_LEVEL = 2;
@@ -283,16 +298,16 @@ export function mountChild(root) {
         </section>
         <section class="cbottom"></section><div class="ctoast" role="status"></div>
         <div class="restov" hidden><div class="bubbles-bg"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <h2></h2><div class="breathe"></div><p class="breathe-t"></p><button class="btn primary huge" id="restBack"></button></div></div>`;
+          <h2></h2><div class="breathe">${mascotSVG('lumik rest-lumik')}</div><p class="breathe-t"></p><button class="btn primary huge" id="restBack"></button></div></div>`;
       root.querySelector('#restBtn').onclick = openRest;
       root.querySelector('#restBack').onclick = closeRest;
     }
     let full = '', demo = '', bottom = '';
     switch (S.phase) {
       case 'idle':
-        if (!get('consent') && !get('lesson')) { full = `<div class="center"><div class="big-emoji">👩‍👧</div><h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
+        if (!get('consent') && !get('lesson')) { full = `<div class="center">${mascotSVG('lumik idle-lumik')}<h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
         if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>`; break; }
-        full = `<div class="center">${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>${topicsHTML()}`; break;
+        full = `<div class="center hello">${mascotSVG('lumik idle-lumik')}<div>${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div></div>${topicsHTML()}`; break;
       case 'ready':
         full = `<div class="center"><h1>${t('newTask')}</h1>
           <div class="firstthen"><div class="ft"><small>${t('first')}</small><span>${tk.icon}</span><b>${pick(tk.name)}</b></div>
@@ -306,7 +321,7 @@ export function mountChild(root) {
       case 'finish':
         full = S.endKind === 'later'
           ? `<div class="center"><div class="big-emoji">🌙</div><h1>${t('laterTitle')}</h1><button class="btn primary" id="fin">${t('ok')}</button></div>`
-          : `<div class="center"><div class="big-emoji">🏁</div><h1>${t('finished')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>
+          : `<div class="center">${mascotSVG('lumik idle-lumik happy')}<h1>${t('finished')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>
           <button class="btn primary" id="fin">${t('ok')}</button></div>`; break;
       case 'check':
         demo = `<div class="figure still">${figureSVG(S.taskId)}</div>`;
@@ -326,7 +341,7 @@ export function mountChild(root) {
           </div>`; break;
       }
       case 'done':
-        demo = `<div class="center"><div class="star-big reward-${p.interest || 'star'}">${interestOf(p).icon}</div>${p.calmPraise ? '' : '<div class="big-emoji">😊</div>'}</div>`;
+        demo = `<div class="center">${rewardScene(p.interest || 'star', interestOf(p).icon)}</div>`;
         bottom = `<p class="instr">${pick(tk.praise)}</p>`; break;
     }
     const onStage = STAGE_PHASES.includes(S.phase);
@@ -342,6 +357,8 @@ export function mountChild(root) {
     root.querySelector('.cbottom').innerHTML = bottom;
     if (!['task', 'help'].includes(S.phase)) root.querySelector('.meter i').style.width = '0';
     const c = root.querySelector('.child');
+    // мягкий переход между фазами: появление с лёгким подъёмом
+    if (c.dataset.phase !== S.phase) { const sec = root.querySelector(onStage ? '.stage' : '.cfull'); sec.classList.remove('enter'); void sec.offsetWidth; sec.classList.add('enter'); }
     c.dataset.phase = S.phase;
     c.dataset.theme = tk?.theme || '';
     c.dataset.fmt = fmtNow() || '';

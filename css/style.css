@@ -431,3 +431,128 @@ body[data-motion="off"] .lumik,body[data-motion="off"] .nudge,body[data-motion="
   box-shadow:0 4px 14px #2A24611a,inset 0 -4px 0 #E6DDF8;transition:transform .3s ease;font-family:Nunito,sans-serif}
 .quiz .abcl{font-size:3.4rem;border-radius:26px}
 .abcl:active{transform:scale(.95) translateY(2px)} .abcl.picked{box-shadow:0 0 0 5px var(--gold)}
+
+/* ======== Экран ребёнка: «волшебно, но спокойно» ======== */
+/* Лумик показывает движения (заменил палочного человечка) */
+.figure .fig{width:100%;height:auto;overflow:visible}
+.fig .m-paw{transform-box:view-box;transition:transform .6s ease-in-out}
+.fig-raise .m-paw-r{animation:lp-raise 3s ease-in-out infinite}
+@keyframes lp-raise{0%,15%,100%{transform:translate(0,0)}45%,80%{transform:translate(-8px,-118px)}}
+.fig-wave .m-paw-r{animation:lp-wave 2.4s ease-in-out infinite}
+@keyframes lp-wave{0%,100%{transform:translate(-8px,-104px)}25%{transform:translate(4px,-110px)}50%{transform:translate(-14px,-104px)}75%{transform:translate(4px,-110px)}}
+.fig-clap .m-paw-l{animation:lp-clapL 1.6s ease-in-out infinite} .fig-clap .m-paw-r{animation:lp-clapR 1.6s ease-in-out infinite}
+@keyframes lp-clapL{0%,100%{transform:translate(0,0)}45%,55%{transform:translate(55px,-38px)}}
+@keyframes lp-clapR{0%,100%{transform:translate(0,0)}45%,55%{transform:translate(-55px,-38px)}}
+.fig .burst{stroke:#F5D06B;stroke-width:5;stroke-linecap:round;opacity:0}
+.fig-clap .burst{animation:lp-burst 1.6s ease-in-out infinite}
+@keyframes lp-burst{0%,40%,70%,100%{opacity:0}50%{opacity:.9}}
+.fig-brush .m-paw-r{transform:translate(-58px,-6px);animation:lp-brush .7s ease-in-out infinite alternate}
+@keyframes lp-brush{from{transform:translate(-64px,-6px)}to{transform:translate(-50px,-6px)}}
+.fig-wash .m-paw-l{animation:lp-washL .8s ease-in-out infinite alternate} .fig-wash .m-paw-r{animation:lp-washR .8s ease-in-out infinite alternate}
+@keyframes lp-washL{from{transform:translate(46px,34px)}to{transform:translate(56px,28px)}}
+@keyframes lp-washR{from{transform:translate(-46px,28px)}to{transform:translate(-56px,34px)}}
+.fig .bubbles circle{fill:#E3F4FF;stroke:#9CCBE8;stroke-width:1.5;opacity:0;animation:lp-bub 2.4s ease-in-out infinite}
+.fig .bubbles circle:nth-child(2){animation-delay:.6s}.fig .bubbles circle:nth-child(3){animation-delay:1.2s}.fig .bubbles circle:nth-child(4){animation-delay:1.8s}
+@keyframes lp-bub{0%{opacity:0;transform:translateY(0)}30%{opacity:.9}100%{opacity:0;transform:translateY(-40px)}}
+.fig-smile .m-smile{opacity:0;animation:lp-smileOn 3.5s ease-in-out infinite} .fig-smile .m-flat{animation:lp-smileOff 3.5s ease-in-out infinite}
+@keyframes lp-smileOn{0%,30%{opacity:0}45%,90%{opacity:1}100%{opacity:0}} @keyframes lp-smileOff{0%,30%{opacity:1}45%,90%{opacity:0}100%{opacity:1}}
+.figure.still .m-paw,.figure.still .m-smile,.figure.still .m-flat,.figure.still .burst,.figure.still .bubbles circle{animation:none!important}
+.figure.still .m-smile{opacity:0}
+.quiet .fig .m-paw{animation-duration:4s!important}
+.child[data-fmt="slow"] .fig .m-paw{animation-duration:5s!important}
+body[data-motion="off"] .fig *{animation:none!important}
+body[data-motion="off"] .fig-raise .m-paw-r{transform:translate(-8px,-118px)} body[data-motion="off"] .fig-wave .m-paw-r{transform:translate(-8px,-104px)}
+body[data-motion="off"] .fig-clap .m-paw-l{transform:translate(52px,-38px)} body[data-motion="off"] .fig-clap .m-paw-r{transform:translate(-52px,-38px)}
+body[data-motion="off"] .fig-smile .m-smile{opacity:1} body[data-motion="off"] .fig-smile .m-flat{opacity:0}
+.taskcard .figure.small{width:120px}
+
+/* Лумик на экранах ребёнка */
+.idle-lumik{width:130px;height:130px;flex:none}
+.center.hello{display:flex;align-items:center;gap:18px;text-align:left;flex-wrap:wrap;justify-content:center}
+.center.hello h1{margin:.1em 0}
+.idle-lumik.happy .m-body{animation:l-hop 2.4s ease-in-out 2}
+.breathe{display:grid;place-items:center}
+.rest-lumik{width:72%;height:72%}
+
+/* мягкие переходы между фазами */
+.cfull.enter,.stage.enter{animation:phase-in .45s ease-out}
+@keyframes phase-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* карточки тем — «окошки в маленький мир» */
+.cfull .topic{position:relative;overflow:hidden;background:#fff!important;border:0!important;border-radius:26px;padding:14px 10px 16px;
+  box-shadow:0 8px 22px #2A24611f,inset 0 -5px 0 #E6DDF8;transition:transform .35s ease,box-shadow .35s ease}
+.cfull .topic>span:first-child{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;font-size:3rem;
+  background:radial-gradient(circle at 50% 120%,#FFE7CC 0 30%,transparent 31%),linear-gradient(180deg,#3A3283,#7A62C2);box-shadow:inset 0 -6px 14px #00000022,0 0 0 5px #F1ECFF}
+.cfull .theme[data-theme="hygiene"] .topic>span:first-child{background:radial-gradient(circle at 50% 120%,#D8F2FF 0 30%,transparent 31%),linear-gradient(180deg,#3A5D9C,#79A8D8)}
+.cfull .theme[data-theme="emotions"] .topic>span:first-child{background:radial-gradient(circle at 50% 120%,#FFE0EC 0 30%,transparent 31%),linear-gradient(180deg,#6B4AA8,#C08BD6)}
+.cfull .topic:active{transform:translateY(4px) scale(.98);box-shadow:0 3px 10px #2A24611a,inset 0 -2px 0 #E6DDF8}
+.cfull .theme h3{color:var(--night)}
+.fromteacher{background:#FFF8E6E6!important;box-shadow:0 0 0 3px #F5D06B88,0 0 30px #F5D06B44}
+.fromteacher .topic{box-shadow:0 0 0 3px #F5D06B,0 8px 22px #B8902A33!important}
+.fromteacher .topic>span:first-child{background:radial-gradient(circle at 50% 120%,#FFF1B8 0 30%,transparent 31%),linear-gradient(180deg,#B8902A,#F5D06B)!important}
+.topic.meet-go>span:first-child,.topic.abc-go>span:first-child{width:auto;height:auto;background:none!important;box-shadow:none}
+
+/* «Сначала → Потом» — дорожка с камешками, по которой идёт Лумик */
+.plan{background:#FBF8FFE0;border-radius:22px;padding:10px 14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.plan .step{position:relative;border-radius:50%/42%;padding:.5em 1.1em;background:#EDE6F7;border:0!important;box-shadow:inset 0 -4px 0 #D9CEF0;color:var(--muted)}
+.plan .step.past{background:#DDF3EA;color:#2F7A5F;box-shadow:inset 0 -4px 0 #B5E2D0}
+.plan .step.now{background:#FFF1C9!important;color:var(--night);box-shadow:inset 0 -4px 0 #F2D488,0 0 0 4px #F5D06B55;padding-left:2.6em}
+.plan .step.now::before{content:"";position:absolute;left:.35em;top:50%;width:2em;height:2em;margin-top:-1.05em;background:url(../img/mascot.svg) center/contain no-repeat;animation:l-walk 2.4s ease-in-out infinite}
+@keyframes l-walk{50%{transform:translateY(-3px)}}
+.plan .arr{color:#B9A6FF;letter-spacing:-.1em}
+.stage .pane{background:#FBF8FFEE;border-radius:28px;box-shadow:0 10px 30px #2A246122;border-top:0!important}
+
+/* шкала прогресса — светящаяся дорожка */
+.meter{height:20px;background:#EDE6F7;box-shadow:inset 0 2px 4px #2A24611a;position:relative}
+.meter i{background:linear-gradient(90deg,#9ED9C3,#F5D06B);box-shadow:0 0 14px #F5D06B99;transition:width .4s ease}
+
+/* награда-сценка */
+.rscene{position:relative;width:min(340px,90%);aspect-ratio:3/2;margin:0 auto;border-radius:28px;overflow:hidden;
+  background:linear-gradient(180deg,#2A2461,#4A3A96 70%,#7A62C2)}
+.rs-lumik{position:absolute;width:34%;height:auto;left:33%;bottom:-6%;animation:l-hop 1.6s ease-in-out 1 .4s}
+.constel{position:absolute;inset:0;width:100%;height:100%}
+.cl-line{fill:none;stroke:#FFF4DC;stroke-width:2;stroke-opacity:.6;stroke-dasharray:420;stroke-dashoffset:420;animation:cl-draw 2.6s ease-in-out forwards .3s}
+.cl-dot{fill:#FFF1B8;opacity:0;animation:cl-dot .6s ease-out forwards}
+@keyframes cl-draw{to{stroke-dashoffset:0}} @keyframes cl-dot{to{opacity:1}}
+.rocket{position:absolute;font-size:3.2rem;left:10%;bottom:10%;animation:rk-fly 2.8s ease-in-out forwards}
+.trail{position:absolute;left:14%;bottom:14%;width:0;height:6px;border-radius:9px;background:linear-gradient(90deg,transparent,#FFF4DC88);transform-origin:left;transform:rotate(-34deg);animation:rk-trail 2.8s ease-in-out forwards}
+@keyframes rk-fly{to{transform:translate(190px,-110px)}} @keyframes rk-trail{to{width:220px}}
+.rs-train .train{position:absolute;bottom:18%;left:-50%;font-size:2.6rem;white-space:nowrap;animation:tr-go 3s ease-in-out forwards}
+@keyframes tr-go{to{left:38%}}
+.puff{position:absolute;left:.4em;top:-.4em;width:16px;height:16px;border-radius:50%;background:#FFFFFFAA;animation:puff 1.4s ease-out infinite}
+.puff.p2{animation-delay:.7s}
+@keyframes puff{from{opacity:.8;transform:translate(0,0) scale(.6)}to{opacity:0;transform:translate(-20px,-34px) scale(1.6)}}
+.rs-water .bub{position:absolute;bottom:-30px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#C9E9FF 40%,#E8D4FF 70%,#B9A6FF33);opacity:.85;animation:bub-up 3s ease-in forwards}
+.rs-water .bub:nth-child(1){left:10%}.rs-water .bub:nth-child(2){left:24%;width:20px;height:20px;animation-delay:.3s}.rs-water .bub:nth-child(3){left:40%;animation-delay:.6s}
+.rs-water .bub:nth-child(4){left:56%;width:40px;height:40px;animation-delay:.2s}.rs-water .bub:nth-child(5){left:70%;animation-delay:.8s}.rs-water .bub:nth-child(6){left:84%;width:22px;height:22px;animation-delay:.5s}.rs-water .bub:nth-child(7){left:32%;width:16px;height:16px;animation-delay:1s}
+@keyframes bub-up{to{transform:translateY(-240px);opacity:.2}}
+.rs-music .note{position:absolute;bottom:10%;left:12%;font-size:2.4rem;color:#FFF4DC;opacity:0;animation:note-up 2.8s ease-out forwards}
+.rs-music .n2{left:32%;animation-delay:.4s}.rs-music .n3{left:62%;animation-delay:.8s}.rs-music .n4{left:80%;animation-delay:1.2s}
+@keyframes note-up{20%{opacity:1}to{opacity:0;transform:translateY(-120px) rotate(-10deg)}}
+.rs-parade .parade{position:absolute;bottom:58%;left:12%;font-size:2.6rem;animation:para 2.6s ease-in-out forwards}
+.rs-parade .p2{left:42%;animation-delay:.3s}.rs-parade .p3{left:72%;animation-delay:.6s}
+@keyframes para{0%{opacity:0;transform:translateY(20px)}40%{opacity:1;transform:translateY(-8px)}70%,100%{opacity:1;transform:none}}
+body[data-motion="off"] .rscene *,body[data-motion="off"] .plan .step.now::before,body[data-motion="off"] .cfull.enter,body[data-motion="off"] .stage.enter{animation:none!important}
+body[data-motion="off"] .cl-line{stroke-dashoffset:0} body[data-motion="off"] .cl-dot{opacity:1} body[data-motion="off"] .rs-train .train{left:38%}
+@media (prefers-reduced-motion:reduce){.rscene *,.plan .step.now::before,.cfull.enter,.stage.enter{animation:none!important}.cl-line{stroke-dashoffset:0}.cl-dot{opacity:1}.rs-train .train{left:38%}}
+
+/* яркая тема — более насыщенная версия той же палитры */
+body[data-look="bright"]{--pri:#5B4BE0;--pri-d:#3F31B8;--lav:#A68BFF;--gold:#FFC93C}
+body[data-look="bright"] .skybg{background:linear-gradient(180deg,#26307A 0%,#5B4BE0 30%,#A68BFF 55%,#FFB38A 80%,#FFF6EC 100%)}
+body[data-look="bright"][data-route="child"]{background:transparent}
+body[data-look="bright"] .cfull .topic>span:first-child{box-shadow:inset 0 -6px 14px #00000022,0 0 0 5px #E4DAFF}
+
+.fig-brush .m-paw-r{transform:translate(-34px,-2px);animation:lp-brush2 .7s ease-in-out infinite alternate}
+@keyframes lp-brush2{from{transform:translate(-40px,-2px)}to{transform:translate(-28px,-2px)}}
+
+.rs-train .train{bottom:58%}
+@keyframes note-up{20%{opacity:1}to{opacity:.55;transform:translateY(-110px) rotate(-10deg)}}
+
+.demo-body .center{width:100%}
+.rscene{width:min(360px,80vw);max-width:100%}
+/* спокойный уголок — в той же палитре неба */
+.restov{background:linear-gradient(180deg,#3A3283 0%,#7A62C2 45%,#E8D9F5 80%,#FBF8FF 100%)}
+.restov h2{color:#FFF4DC;text-shadow:0 2px 10px #2A246166}
+.restov .breathe{background:radial-gradient(circle at 40% 35%,#FFFFFF,#E4D8FD);box-shadow:0 0 0 14px #FFFFFF33,0 0 60px #FFF1B866}
+.restov .breathe-t{color:#2B2F4A;font-weight:700}
+.bubbles-bg i{border-color:#FFFFFFAA;background:#FFFFFF33}

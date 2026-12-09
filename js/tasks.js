@@ -1,4 +1,5 @@
 import { settings } from './settings.js';
+import { mascotSVG } from './mascot.js';
 // Библиотека заданий по темам, иллюстрации, расчёт профиля и лестница форматов.
 export const THEMES = {
   move: { icon: '🤸', ru: 'Движения', kk: 'Қимыл' },
@@ -70,44 +71,14 @@ export function instruction(taskId, lang, steps = 1) {
 }
 export const instructionMap = (taskId, steps) => ({ ru: instruction(taskId, 'ru', steps), kk: instruction(taskId, 'kk', steps) });
 
-/** Анимированная иллюстрация (SVG) — запасной вариант, если нет видео-образца. */
+/** Анимированная иллюстрация: Лумик сам показывает движение (запасной вариант, если нет видео-образца). */
 export function figureSVG(taskId) {
-  if (taskId === 'smile') {
-    return `<svg class="fig fig-smile" viewBox="0 0 200 200" aria-hidden="true">
-      <circle cx="100" cy="100" r="80" class="head"/>
-      <circle cx="72" cy="85" r="7" class="eye"/><circle cx="128" cy="85" r="7" class="eye"/>
-      <circle cx="58" cy="118" r="10" class="cheek"/><circle cx="142" cy="118" r="10" class="cheek"/>
-      <path d="M72 132 L128 132" class="mouth m-flat"/>
-      <path d="M64 120 Q100 165 136 120" class="mouth m-smile"/>
-    </svg>`;
-  }
-  let arms;
-  switch (taskId) {
-    case 'brush':
-      arms = `<g class="arm arm-l"><line x1="82" y1="95" x2="82" y2="152" class="limb"/><circle cx="82" cy="157" r="8" class="hand"/></g>
-        <g class="brushArm"><polyline points="118,95 144,124 116,72" class="limb" fill="none"/>
-        <rect x="84" y="61" width="34" height="6" rx="3" class="tool"/><rect x="84" y="55" width="9" height="7" rx="2" class="bristle"/>
-        <circle cx="116" cy="72" r="8" class="hand"/></g>`; break;
-    case 'wash':
-      arms = `<g class="washL"><polyline points="82,95 64,128 94,140" class="limb" fill="none"/><circle cx="94" cy="140" r="8" class="hand"/></g>
-        <g class="washR"><polyline points="118,95 136,128 106,140" class="limb" fill="none"/><circle cx="106" cy="140" r="8" class="hand"/></g>
-        <g class="bubbles"><circle cx="86" cy="126" r="5"/><circle cx="112" cy="122" r="4"/><circle cx="100" cy="118" r="6"/><circle cx="118" cy="138" r="3"/></g>`; break;
-    default:
-      arms = `<g class="arm arm-l"><line x1="82" y1="95" x2="82" y2="152" class="limb"/><circle cx="82" cy="157" r="8" class="hand"/></g>
-        <g class="arm arm-r"><line x1="118" y1="95" x2="118" y2="152" class="limb"/><circle cx="118" cy="157" r="8" class="hand"/></g>
-        <g class="burst"><line x1="100" y1="112" x2="100" y2="100"/><line x1="86" y1="118" x2="78" y2="110"/><line x1="114" y1="118" x2="122" y2="110"/></g>`;
-  }
-  return `<svg class="fig fig-${taskId}" viewBox="0 0 200 250" aria-hidden="true">
-    <ellipse cx="100" cy="242" rx="55" ry="6" fill="#00000012"/>
-    <line x1="100" y1="80" x2="100" y2="165" class="limb"/>
-    <line x1="100" y1="165" x2="78" y2="235" class="limb"/>
-    <line x1="100" y1="165" x2="122" y2="235" class="limb"/>
-    <line x1="82" y1="95" x2="118" y2="95" class="limb"/>
-    <circle cx="100" cy="52" r="27" class="head"/>
-    <circle cx="91" cy="48" r="3" class="eye"/><circle cx="109" cy="48" r="3" class="eye"/>
-    <path d="M90 61 Q100 69 110 61" class="mouth"/>
-    ${arms}
-  </svg>`;
+  const o = { viewBox: '0 -50 200 250' };
+  if (taskId === 'smile') o.smile = true;
+  if (taskId === 'brush') o.pawR = '<g class="tbrush"><rect x="118" y="142" width="44" height="7" rx="3.5" fill="#7FB3D5"/><rect x="108" y="137" width="13" height="13" rx="3" fill="#fff" stroke="#7FB3D5" stroke-width="2"/></g>';
+  if (taskId === 'wash') o.after = '<g class="bubbles"><circle cx="86" cy="186" r="7"/><circle cx="112" cy="180" r="5"/><circle cx="100" cy="172" r="8"/><circle cx="122" cy="192" r="4"/></g>';
+  if (taskId === 'clap') o.after = '<g class="burst"><line x1="100" y1="98" x2="100" y2="84"/><line x1="84" y1="104" x2="74" y2="94"/><line x1="116" y1="104" x2="126" y2="94"/></g>';
+  return mascotSVG('fig fig-' + taskId, o);
 }
 
 /** Видео-образцы: media/index.json, например {"brush": "brush.mp4"}. Нет видео — показываем анимацию. */
