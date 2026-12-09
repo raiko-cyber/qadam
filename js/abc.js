@@ -75,7 +75,7 @@ export function mountAbc(root) {
     const ask = () => { bubble(target[0], pick(TX.where) + ' ' + target[0] + '?'); voiceSay((S.alpha === 'kk' ? TX.where.kk : TX.where.ru) + ' ' + target[0] + '?'); };
     ask();
     grid((row, b) => {
-      if (row === target) { b.classList.add('picked'); hop(); bubble(row[0], pick(TX.yes) + ' ' + row[0] + '! ' + row[1].charAt(0).toUpperCase() + row[1].slice(1) + '.', row[2]); voiceSay(row[0] + '. ' + row[1] + '.'); setTimeout(() => { if (S.mode === 'find') quiz(); }, 2600); }
+      if (row === target) { b.classList.add('picked'); hop(); bubble(row[0], pick(TX.yes) + ' ' + row[0] + '! ' + row[1].charAt(0).toUpperCase() + row[1].slice(1) + '.', row[2]); voiceSay(row[0] + '. ' + row[1].charAt(0).toUpperCase() + row[1].slice(1) + '.'); setTimeout(() => { if (S.mode === 'find') quiz(); }, 2600); }
       else { bubble(row[0], pick(TX.thanks) + ' ' + row[0] + '. ' + pick(TX.where) + ' ' + target[0] + '?'); voiceSay(row[0] + '.'); }      // не ошибка — просто называем букву
     }, opts);
     $('.mplay').dataset.target = target[0];

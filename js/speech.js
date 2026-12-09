@@ -8,12 +8,36 @@ export function voiceFor(lang) {
   const pref = lang === 'kk' ? ['kk'] : ['ru'];
   return voices.find((v) => pref.some((p) => v.lang?.toLowerCase().startsWith(p))) || null;
 }
-export const hasKazakhVoice = () => !!voiceFor('kk');
+export const hasKazakhVoice = () => !!voiceFor('kk') || Object.keys(KK).length > 0;
+
+// Казахские фразы озвучены заранее голосом ISSAI (media/kk/*.mp3): на большинстве устройств нет казахского голоса,
+// и раньше казахский текст читал русский голос. Теперь он звучит по-казахски на любом устройстве и без интернета.
+let KK = {};
+fetch(new URL('../media/kk/index.json', import.meta.url)).then((r) => r.ok ? r.json() : {}).then((j) => { KK = j || {}; }).catch(() => {});
+let audio = null;
+function playKk(text, { quiet = false, slow = false } = {}) {
+  const h = KK[String(text || '').trim()];
+  if (!h) return null;
+  const level = settings().sound;
+  stopSpeech();
+  audio = new Audio(new URL('../media/kk/' + h + '.mp3', import.meta.url).href);
+  audio.volume = (level === 'low' ? 0.5 : 1) * (quiet ? 0.8 : 1);
+  audio.playbackRate = slow ? 0.8 : 1;
+  const a = audio;
+  return new Promise((res) => {
+    const done = () => res();
+    a.onended = a.onerror = done;
+    a.play().catch(done);
+    setTimeout(done, 9000);
+  });
+}
 
 /** map = {ru, kk}. Возвращает Promise, который завершается по окончании речи. */
 export function speak(map, lang, { quiet = false, slow = false } = {}) {
   const level = settings().sound;
-  if (!('speechSynthesis' in self) || level === 'off') return Promise.resolve();
+  if (level === 'off') return Promise.resolve();
+  if (lang === 'kk') { const p = playKk(map.kk, { quiet, slow }); if (p) return p; }   // записанный казахский голос
+  if (!('speechSynthesis' in self)) return Promise.resolve();
   let l = lang, text = map[lang];
   if (lang === 'kk' && !voiceFor('kk')) { l = 'ru'; text = map.ru; }
   speechSynthesis.cancel();
@@ -30,7 +54,7 @@ export function speak(map, lang, { quiet = false, slow = false } = {}) {
     setTimeout(res, 8000);
   });
 }
-export const stopSpeech = () => { try { speechSynthesis.cancel(); } catch {} };
+export const stopSpeech = () => { try { speechSynthesis.cancel(); } catch {} try { audio?.pause(); } catch {} };
 
 let ctx;
 /** Мягкий короткий звук успеха. В тихом режиме — не звучит. */

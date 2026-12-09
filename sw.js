@@ -1,5 +1,5 @@
 // Офлайн: сеть в приоритете, при отсутствии сети — кэш. Всё, что было загружено один раз (включая модель), работает без интернета.
-const CACHE = 'qadam-v4';
+const CACHE = 'qadam-v5';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
