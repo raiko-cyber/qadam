@@ -117,7 +117,7 @@ body[data-motion="off"] .mascot *,body[data-motion="off"] .hfly{animation:none!i
 .camwrap .issue{position:absolute;left:8px;right:8px;bottom:8px;background:#ffffffee;border-radius:12px;padding:.5em;text-align:center;font-weight:700;font-size:1.1rem}
 
 /* ---------- ребёнок: «Смотри — Повтори» ---------- */
-body[data-route="child"]{background:#F1F5F2}
+body[data-route="child"]{background:transparent}
 .child{min-height:100vh;display:flex;flex-direction:column;gap:10px;padding:10px 16px 16px;max-width:1300px;margin:0 auto}
 .chead{display:flex;align-items:center;gap:14px}
 .cstars{font-size:1.2rem;font-weight:700}
@@ -310,3 +310,22 @@ body[data-look="calm"] .demo-video{filter:saturate(.85)}
 .topic.did{opacity:.65}
 .whoami{font-size:1.2rem;margin:0}
 .choices{flex-wrap:wrap}
+
+/* ---------- общий фон: сумеречное небо со светлячками (как в превью) ---------- */
+html,body{background:transparent}
+.skybg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
+  background:linear-gradient(180deg,#2E3A6B 0%,#6C5FC7 30%,#B9A8E8 55%,#F7C6A8 80%,#FBF8FF 100%)}
+.skybg::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 100%,#FFE7CC 0%,transparent 70%);opacity:.35;animation:skyglow 24s ease-in-out infinite alternate}
+@keyframes skyglow{to{opacity:.75}}
+.skybg i{position:absolute;width:10px;height:10px;border-radius:50%;background:#FFF6C8;box-shadow:0 0 14px 6px #FFF6C855;opacity:.3;animation:float 14s ease-in-out infinite}
+@keyframes float{50%{transform:translate(40px,-60px);opacity:.4}}
+body[data-motion="off"] .skybg::after,body[data-motion="off"] .skybg i{animation:none}
+@media (prefers-reduced-motion:reduce){.skybg::after,.skybg i{animation:none}}
+
+/* читаемость поверх тёмного неба */
+.phead .logo,.chead .logo{color:var(--cream)}
+.phead .btn.outline,.phead .btn:not(.primary){background:#FFFFFFE6;border-color:transparent}
+.tabs{background:#FFFFFFD9;border-radius:18px;padding:5px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tagline{color:#FFFFFF;font-weight:600;text-shadow:0 1px 8px #2A246199}
+.cfull .center{background:#FBF8FFE0;border-radius:28px;padding:22px 24px;max-width:780px;margin:12px auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 8px 28px #2A246122}
+.cfull .theme{background:#FBF8FFE0;border-radius:24px;padding:12px 16px;max-width:980px;margin:12px auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
