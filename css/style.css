@@ -415,3 +415,19 @@ body[data-motion="off"] .lumik,body[data-motion="off"] .nudge,body[data-motion="
 .rcard p{margin:.35em 0} .rcard ul{margin:0;padding-left:1.2em} .rcard li{margin:.3em 0}
 .swatch{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-2px;margin-right:6px;border:1px solid #0002}
 @media (max-width:720px){.rwrap,.rcards{grid-template-columns:1fr}}
+
+/* ---------- алфавит ---------- */
+.meetentry{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.topic.abc-go{background:linear-gradient(180deg,#F1ECFF,#D9CCFA)}
+.abcbar{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.abcbar .seg{display:flex;gap:6px;background:#FFFFFFD9;border-radius:18px;padding:5px}
+.abcbar .opt{border:0;border-radius:14px;padding:.55em 1.1em;font-weight:800;background:transparent;color:var(--ink);min-height:48px;cursor:pointer}
+.abcbar .opt.on{background:var(--pri);color:#fff}
+.abc .restbtn{text-decoration:none;display:inline-flex;align-items:center}
+.abc-big{font-size:4.2rem;font-weight:900;color:var(--night);line-height:1;min-width:1ch}
+.mplay.abcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px;width:100%}
+.mplay.abcgrid.quiz{grid-template-columns:repeat(4,minmax(90px,150px));justify-content:center}
+.abcl{aspect-ratio:1;border:0;border-radius:20px;background:#fff;font-size:2.2rem;font-weight:900;color:var(--night);cursor:pointer;
+  box-shadow:0 4px 14px #2A24611a,inset 0 -4px 0 #E6DDF8;transition:transform .3s ease;font-family:Nunito,sans-serif}
+.quiz .abcl{font-size:3.4rem;border-radius:26px}
+.abcl:active{transform:scale(.95) translateY(2px)} .abcl.picked{box-shadow:0 0 0 5px var(--gold)}

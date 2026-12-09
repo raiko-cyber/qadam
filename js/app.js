@@ -2,6 +2,7 @@ import { mountChild } from './child.js';
 import { mountParent } from './parent.js';
 import { mountTeacher } from './teacher.js';
 import { mountMeet } from './meet.js';
+import { mountAbc } from './abc.js';
 import { startClassLink } from './classlink.js';
 import { t, langSwitch, bindLang } from './i18n.js';
 import { onChange, connectRoom, get, set } from './store.js';
@@ -42,13 +43,14 @@ function startDemo() {
 function route() {
   const r = location.hash.replace('#', '');
   if (r === mounted) return;
-  if (['child', 'parent', 'teacher', 'meet'].includes(mounted)) { location.reload(); return; }
+  if (['child', 'parent', 'teacher', 'meet', 'abc'].includes(mounted)) { location.reload(); return; }
   mounted = r;
   document.body.dataset.route = r || 'home';
   if (r === 'child') mountChild(root);
   else if (r === 'parent') mountParent(root);
   else if (r === 'teacher') mountTeacher(root);
   else if (r === 'meet') { document.body.dataset.route = 'child'; mountMeet(root); }
+  else if (r === 'abc') { document.body.dataset.route = 'child'; mountAbc(root); }
   else home();
 }
 onChange((k) => { if ((k === 'lang' || k === '*') && (!mounted || mounted === 'home')) home(); });

@@ -261,7 +261,7 @@ export function mountChild(root) {
     const doneToday = new Set((get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= day.getTime() && (!nick || r.nick === nick)).map((r) => r.taskId));
     const teacher = ct.length ? `<div class="theme fromteacher"><h3>📌 ${t('fromTeacher')}</h3><div class="topics">
       ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
-    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span>${t('meetGo')}</a></div>`;
+    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span>${t('meetGo')}</a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a></div>`;
     return teacher + meetCard + Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
       ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, x]) => `<button class="topic" data-topic="${id}"><span>${x.icon}</span>${pick(x.name)}</button>`).join('')}
       </div></div>`).join('');
