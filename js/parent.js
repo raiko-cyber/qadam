@@ -6,6 +6,7 @@ import { TASKS, THEMES, INTERESTS, computeProfile, ladderFor, figureSVG } from '
 import { alertTone, hasKazakhVoice } from './speech.js';
 import { settings, setSetting } from './settings.js';
 import { startCamera, stopCamera, Tracker } from './vision.js';
+import { fillMeetCard } from './radar.js';
 
 const CAMCHECK_TTL = 12 * 3600 * 1000;
 
@@ -72,6 +73,7 @@ export function mountParent(root) {
       <p class="muted small">🔒 ${t('privacyLine')}</p>
       <button class="btn primary" id="consentBtn" disabled>${t('consentBtn')}</button></section>
       ${syncCard()}`;
+    const meetCard = '<section class="card meetcard" id="meetCard"></section>';
     const p = get('profile');
     if (!p || S.retake) {
       return `<section class="card"><h2>${t('testTitle')}</h2><p class="muted">${t('testIntro')} ${t('orLater')}</p>
@@ -79,7 +81,7 @@ export function mountParent(root) {
         ${QUESTIONS.map((q, i) => `<fieldset class="q"><legend><span class="qn">${i + 1}</span> <small>${pick(q.block)}</small><br>${pick(q)}</legend>
           <div class="opts">${(q.choice ? q.options : SCALE).map((o) => `<label class="opt ${S.answers[q.id] === o.v ? 'on' : ''}"><input type="radio" name="${q.id}" value="${o.v}" ${S.answers[q.id] === o.v ? 'checked' : ''}>${pick(o)}</label>`).join('')}</div></fieldset>`).join('')}
         <button class="btn primary" id="submitTest" ${Object.keys(S.answers).length < 6 ? 'disabled' : ''}>${t('testSubmit')}</button>
-        <p class="disclaimer">ℹ️ ${t('disclaimer')}</p></section>`;
+        <p class="disclaimer">ℹ️ ${t('disclaimer')}</p></section>${meetCard}`;
     }
     const lad = ladderFor(p.format).map((f) => t('fmt_' + f)).join(' → ') + ' → 🔔';
     const why = lang() === 'kk'
@@ -102,6 +104,7 @@ export function mountParent(root) {
       ${lang() === 'kk' && !hasKazakhVoice() ? `<p class="muted small">🔈 ${t('kkVoiceMissing')}</p>` : ''}
       <p class="disclaimer">ℹ️ ${t('disclaimer')}</p>
       <button class="btn outline" id="retake">↻ ${t('retake')}</button></section>
+      ${meetCard}
       ${syncCard()}
       ${classCard()}
       ${designCard()}
@@ -318,6 +321,7 @@ export function mountParent(root) {
     if ($('submitTest')) $('submitTest').onclick = () => { S.retake = false; set('profile', { ...computeProfile(S.answers), interest: get('profile')?.interest }); };
     root.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => { const [k, v] = b.dataset.set.split(':'); setSetting(k, v); render(); });
     root.querySelectorAll('[data-interest]').forEach((b) => b.onclick = () => update('profile', (p) => ({ ...p, interest: b.dataset.interest })));
+    if ($('meetCard')) fillMeetCard($('meetCard'), render);
     if ($('skipTest')) $('skipTest').onclick = () => set('profile', { format: 'mixed', steps: 1, quiet: true, warnChanges: true, calmPraise: true, moreTime: true, skipped: true, ts: Date.now() });
     if ($('retake')) $('retake').onclick = () => { S.retake = true; S.answers = {}; render(); };
     // камера

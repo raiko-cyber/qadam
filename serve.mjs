@@ -13,7 +13,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.task': 'application/octet-stream', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json', '.md': 'text/plain; charset=utf-8' };
 
 // ---------- комнаты синхронизации ----------
-const SYNC_KEYS = new Set(['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'lang']);
+const SYNC_KEYS = new Set(['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'lang', 'meet']);
 const ROOM_RE = /^[A-Z2-9]{6}$/;
 const rooms = new Map();   // code → { data: Map(key → {value, ts, from}), clients: Set(res), seen }
 const room = (code) => {
