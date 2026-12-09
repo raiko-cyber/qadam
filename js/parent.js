@@ -10,12 +10,15 @@ import { alertTone, hasKazakhVoice } from './speech.js';
 import { settings, setSetting } from './settings.js';
 import { startCamera, stopCamera, Tracker } from './vision.js';
 import { fillMeetCard } from './radar.js';
+import { parseHash, renderNav } from './nav.js';
 
 const CAMCHECK_TTL = 12 * 3600 * 1000;
 
 export function mountParent(root) {
   const openTest = sessionStorage.getItem('qadam.openTest') === '1'; sessionStorage.removeItem('qadam.openTest');
-  const S = { retake: openTest && !!get('profile'), tab: get('profile') && !openTest ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
+  const TABS = ['profile', 'camera', 'task', 'notes', 'report'];
+  const hashTab = parseHash().sub.split('/')[0];
+  const S = { retake: openTest && !!get('profile'), tab: TABS.includes(hashTab) && !openTest ? hashTab : get('profile') && !openTest ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
   const camOk = () => { const c = get('camcheck'); return c?.ok && age('camcheck') < CAMCHECK_TTL; };
 
   function shell() {
@@ -290,7 +293,7 @@ export function mountParent(root) {
     const box = root.querySelector('.toasts'); if (!box) return;
     const el = document.createElement('div'); el.className = 'toast ' + (type || ''); el.textContent = text;
     if (type === 'help') { const b = document.createElement('button'); b.className = 'btn small'; b.dataset.ack = recId || ''; b.textContent = t('ackBtn'); el.appendChild(b); bindAck(el); }
-    el.onclick = () => { S.tab = 'notes'; render(); };
+    el.onclick = () => setTab('notes');
     box.appendChild(el); setTimeout(() => el.remove(), type === 'help' ? 20000 : 5000);
   }
   // пока взрослый не нажал «Иду!», напоминаем каждые 20 секунд (не больше 10 минут)
@@ -304,6 +307,17 @@ export function mountParent(root) {
   }, 20000);
 
   // ---------- рендер ----------
+  /** Вкладка = вложенный экран #parent/<вкладка>: работает системная «назад» и хлебные крошки. */
+  function setTab(tab, push = true) {
+    if (tab === S.tab) return;
+    if (S.tab === 'camera') camStop();
+    S.tab = tab;
+    if (push) history.pushState(null, '', '#parent/' + tab);
+    renderNav(); render();
+  }
+  const onHash = () => { const { base, sub } = parseHash(); if (base !== 'parent') return removeEventListener('popstate', onHash); const tab = sub.split('/')[0]; setTab(TABS.includes(tab) ? tab : (get('profile') ? 'task' : 'profile'), false); };
+  addEventListener('popstate', onHash);
+  if (parseHash().sub.split('/')[0] !== S.tab) { history.replaceState(null, '', '#parent/' + S.tab); renderNav(); }
   function render() {
     const toasts = root.querySelector('.toasts');
     // во время проверки камеры не пересоздаём видео — обновляем только статус
@@ -315,7 +329,7 @@ export function mountParent(root) {
     bindLang(root);
     bindAck(root);
     const $ = (id) => root.querySelector('#' + id);
-    root.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { if (S.tab === 'camera') camStop(); S.tab = b.dataset.tab; render(); });
+    root.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
     $('openChild').onclick = () => window.open(location.pathname + '#child', 'qadam-child');
     // профиль
     if ($('agree')) $('agree').onchange = (e) => { $('consentBtn').disabled = !e.target.checked; };

@@ -668,3 +668,20 @@ body[data-motion="off"] .pcard,body[data-motion="off"] .pane.me{transition:none}
 
 .demo-body{position:relative}
 .demo-cap{position:absolute;top:12px;left:0;right:0;z-index:2}
+
+/* ===== Навигация ===== */
+.nav{position:sticky;top:0;z-index:50;padding:6px 12px;background:#2A2461D9;backdrop-filter:blur(6px)}
+.nav[hidden]{display:none}
+.navrow{display:flex;align-items:center;gap:8px;max-width:1200px;margin:0 auto;flex-wrap:wrap}
+.navbtn{min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:14px;padding:0 14px;background:#FFF4DCE6;color:var(--night);font:inherit;font-weight:800;cursor:pointer}
+.navbtn:focus-visible,.crumbs a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.navbtn .nv-ic{font-size:1.2rem}
+.crumbs{display:flex;flex-wrap:wrap;align-items:center;list-style:none;margin:0 0 0 6px;padding:0;color:var(--cream);font-weight:700}
+.crumbs li+li::before{content:"→";margin:0 8px;opacity:.7}
+.crumbs a{color:var(--cream);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:12px 2px}
+.crumbs [aria-current]{color:#fff}
+#app.fadein{animation:qfade .25s ease-out}
+@keyframes qfade{from{opacity:0}to{opacity:1}}
+body[data-motion="off"] #app.fadein{animation:none}
+@media (prefers-reduced-motion:reduce){#app.fadein{animation:none}}
+@media (max-width:600px){.navbtn .nv-t{display:none}.crumbs{flex-basis:100%;margin:2px 0 0;font-size:.9rem}.crumbs a{padding:8px 2px}}

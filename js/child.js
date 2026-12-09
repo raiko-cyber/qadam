@@ -8,6 +8,7 @@ import { settings } from './settings.js';
 import { startCamera, stopCamera, Tracker, makeDetector } from './vision.js';
 import { mascotSVG } from './mascot.js';
 import { mountCards } from './cards.js';
+import { guard } from './nav.js';
 
 /** Награда-сценка по интересу ребёнка: 2–3 секунды мягкого движения, без вспышек. */
 export function rewardScene(interest, icon) {
@@ -252,10 +253,14 @@ export function mountChild(root) {
     const ov = root.querySelector('.cardsov'); ov.hidden = false;
     mountCards(ov, { onClose: () => { ov.hidden = true; ov.textContent = ''; } });
   }
-  function askExit() { root.querySelector('.exitov').hidden = false; }
+  function askExit(target) { S.exitTarget = target; root.querySelector('.exitov').hidden = false; }
+  // «Назад»/«Домой»/системная «назад» во время задания не выкидывают сразу — сначала вопрос «Закончить?»
+  guard.busy = () => STAGE_PHASES.includes(S.phase) && S.phase !== 'done' && !S.leaving;
+  guard.ask = (target) => askExit(target);
   /** Выход: задание (если шло) мягко заканчивается, камера выключается, Лумик прощается. */
   function exitNow() {
     root.querySelector('.exitov').hidden = true;
+    const target = S.exitTarget ?? ''; S.exitTarget = null; S.leaving = true;
     if (STAGE_PHASES.includes(S.phase) || S.phase === 'ready') {
       const wasHelp = S.phase === 'help';
       cleanup();
@@ -268,7 +273,7 @@ export function mountChild(root) {
     const h = document.createElement('h1'); h.textContent = t('bye'); bye.append(h);
     root.append(bye);
     speak({ ru: 'До встречи! Ты молодец.', kk: 'Сау бол! Жарайсың.' }, lang(), { quiet: true });
-    setTimeout(() => { location.hash = ''; }, 2600);
+    setTimeout(() => { if (target === 'back') history.back(); else location.hash = target; }, 2600);
   }
 
   // ---------- спокойный уголок ----------
@@ -342,7 +347,7 @@ export function mountChild(root) {
           <h2></h2><div class="breathe">${mascotSVG('lumik rest-lumik')}</div><p class="breathe-t"></p><button class="btn primary huge" id="restBack"></button></div></div>`;
       root.querySelector('#restBtn').onclick = openRest;
       root.querySelector('#cardsBtn').onclick = openCards;
-      root.querySelector('#exitBtn').onclick = askExit;
+      root.querySelector('#exitBtn').onclick = () => askExit('');
       root.querySelector('#exitNo').onclick = () => { root.querySelector('.exitov').hidden = true; };
       root.querySelector('#exitYes').onclick = exitNow;
       root.querySelector('#restBack').onclick = closeRest;
@@ -419,7 +424,7 @@ export function mountChild(root) {
     applySlow();
     const $ = (id) => root.querySelector('#' + id);
     $('go') && ($('go').onclick = startTask);
-    $('finExit') && ($('finExit').onclick = exitNow);
+    $('finExit') && ($('finExit').onclick = () => { S.exitTarget = ''; exitNow(); });
     $('fin') && ($('fin').onclick = () => { S.phase = 'idle'; S.taskId = null; S.recId = null; S.endKind = null; writeLive(); render(); });
     $('listen') && ($('listen').onclick = say);
     $('listen2') && ($('listen2').onclick = say);

@@ -9,6 +9,7 @@ import { t, langSwitch, bindLang } from './i18n.js';
 import { onChange, connectRoom, get, set } from './store.js';
 import { applySettings } from './settings.js';
 import { mascotSVG } from './mascot.js';
+import { renderNav, fadeIn, guard, parseHash } from './nav.js';
 
 const root = document.getElementById('app');
 let mounted = null;
@@ -49,11 +50,17 @@ function startDemo() {
   location.hash = '#child';
 }
 
+let mountedHash = location.hash;
 function route() {
-  const r = location.hash.replace('#', '');
-  if (r === mounted) return;
+  const r = parseHash().base;
+  // идёт задание у ребёнка, а нажали системную «назад»: возвращаем экран и мягко спрашиваем «Закончить?»
+  if (r !== mounted && guard.busy()) { const target = location.hash || '#'; history.pushState(null, '', mountedHash || '#'); guard.ask(target); return; }
+  mountedHash = location.hash;
+  renderNav();
+  if (r === mounted) return;                                   // вложенный экран того же раздела — раздел сам перерисуется
   if (['child', 'parent', 'teacher', 'meet', 'abc', 'cards'].includes(mounted)) { location.reload(); return; }
   mounted = r;
+  fadeIn(root);
   document.body.dataset.route = r || 'home';
   if (r === 'child') mountChild(root);
   else if (r === 'parent') mountParent(root);
@@ -64,6 +71,7 @@ function route() {
   else home();
 }
 onChange((k) => { if ((k === 'lang' || k === '*') && (!mounted || mounted === 'home')) home(); });
+onChange((k) => { if (k === 'lang') renderNav(); });
 // игра, алфавит и учитель перерисовываются при смене языка (прогресс сохранён)
 onChange((k) => { if (k === 'lang' && ['meet', 'abc', 'teacher'].includes(mounted)) location.reload(); });
 onChange((k) => { if (['settings', 'profile', '*'].includes(k)) applySettings(); });
