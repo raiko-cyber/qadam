@@ -19,7 +19,7 @@ const CAMCHECK_TTL = 12 * 3600 * 1000;
 
 export function mountParent(root) {
   const openTest = sessionStorage.getItem('qadam.openTest') === '1'; sessionStorage.removeItem('qadam.openTest');
-  const TABS = ['profile', 'camera', 'task', 'notes', 'history', 'report'];
+  const TABS = ['profile', 'camera', 'task', 'notes', 'history', 'report', 'settings'];
   const hashTab = parseHash().sub.split('/')[0];
   const S = { retake: openTest && !!get('profile'), tab: TABS.includes(hashTab) && !openTest ? hashTab : get('profile') && !openTest ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
   const camOk = () => { const c = get('camcheck'); return c?.ok && age('camcheck') < CAMCHECK_TTL; };
@@ -27,7 +27,7 @@ export function mountParent(root) {
   function shell() {
     const unread = (get('notes', []) || []).filter((n) => !n.read && !n.gone && n.type !== 'done').length;
     const tabs = [['profile', '🧩', t('tabProfile')], ['camera', '📷', t('tabCamera')], ['task', '🎯', t('tabTask')],
-      ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['history', '📅', t('tabHistory')], ['report', '📋', t('tabReport')]];
+      ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['history', '📅', t('tabHistory')], ['report', '📋', t('tabReport')], ['settings', '⚙️', t('tabSettings')]];
     return `<div class="parent">
       <header class="phead"><a class="logo" href="#">Қадам</a>
         <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
@@ -71,6 +71,7 @@ export function mountParent(root) {
       case 'task': return taskSection();
       case 'notes': return notesSection();
       case 'report': return reportSection();
+      case 'settings': return settingsSection();
       case 'history': return `<section class="card" id="histCard"><h2>📅 ${t('tabHistory')}${get('consent')?.nick ? ' · ' + esc(get('consent').nick) : ''}</h2></section>`;
     }
   }
@@ -120,7 +121,6 @@ export function mountParent(root) {
       ${meetCard}
       ${syncCard()}
       ${classCard()}
-      ${designCard()}
       <section class="card tips"><h2>💚 ${t('tipsTitle')}</h2><ul>${t('tips').map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
   }
 
@@ -148,6 +148,22 @@ export function mountParent(root) {
       <p class="muted small">🔒 ${t('classNote')}</p></section>`;
   }
 
+  // ---------- настройки ----------
+  function settingsSection() {
+    const s = settings(), consent = get('consent'), p = get('profile');
+    const grp = (key, label, opts) => `<div class="srow"><b>${label}</b><div class="opts">${opts.map(([v, l]) => `<button class="opt ${s[key] === v ? 'on' : ''}" data-set="${key}:${v}" aria-pressed="${s[key] === v}">${l}</button>`).join('')}</div></div>`;
+    return `<section class="card"><h2>🌐 ${t('sLang')}</h2>${langSwitch()}
+        ${grp('text', t('sText'), [['normal', 'A ' + t('sTextN')], ['large', 'A+ ' + t('sTextL')], ['xl', 'A++ ' + t('sTextXL')]])}</section>
+      ${designCard()}
+      ${consent ? `<section class="card" id="childCard"><h2>🧒 ${t('childProfile')}</h2>
+        <label class="field">${t('nickLabel')}<input id="nickEdit" maxlength="20" autocomplete="off"></label>
+        <button class="btn primary" id="nickSave">${t('save')}</button> <span class="small" id="nickMsg" aria-live="polite"></span>
+        ${p ? `<h3>${t('pInterest')}</h3><div class="opts">${Object.entries(INTERESTS).map(([id, it]) => `<button class="opt ${(p.interest || 'star') === id ? 'on' : ''}" data-interest="${id}">${it.icon} ${pick(it)}</button>`).join('')}</div>` : ''}
+        <p><button class="btn outline" id="editTest">📝 ${t('editTest')}</button></p></section>` : ''}
+      <div id="adultCards"></div>
+      <section class="card dangerzone"><h2>🗑 ${t('wipeTitle')}</h2><p class="muted small">${t('wipeNote')}</p>
+        <button class="btn outline danger" id="wipeAll">🗑 ${t('wipeTitle')}</button></section>`;
+  }
   function designCard() {
     const s = settings();
     const group = (key, label, opts) => `<div class="srow"><b>${label}</b><div class="opts">${opts.map(([v, l]) =>
@@ -345,7 +361,6 @@ export function mountParent(root) {
     root.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
     $('openChild').onclick = () => window.open(location.pathname + '#child', 'qadam-child');
     $('logoutBtn').onclick = () => logout('parent');
-    if (S.tab === 'profile' && get('consent')) root.querySelector('.pmain').append(pinSettings('parent'));
     // профиль
     if ($('agree')) $('agree').onchange = (e) => { $('consentBtn').disabled = !e.target.checked; };
     // выход из демо: стираем демо-данные и показываем настоящее согласие
@@ -389,7 +404,15 @@ export function mountParent(root) {
     if (S.tab === 'history') $('histCard').append(historyFeed(get('log', []) || []));
     const unreadN = (get('notes', []) || []).filter((n) => !n.read && !n.gone).length;
     root.querySelector('.phead').insertBefore(bell(unreadN, () => setTab('notes')), $('logoutBtn'));
-    if ($('clearAll')) $('clearAll').onclick = () => { if (confirm(t('clearDemo') + '?')) { resetAll(); S.tab = 'profile'; S.answers = {}; } };
+    const wipe = () => confirmBox(t('wipeQ'), t('wipeYes'), t('exitNo'), () => { resetAll(); S.answers = {}; setTab('profile'); });
+    if ($('clearAll')) $('clearAll').onclick = wipe;
+    if ($('wipeAll')) $('wipeAll').onclick = wipe;
+    if ($('nickEdit')) {
+      $('nickEdit').value = get('consent')?.nick || '';                // значение — через свойство, не разметку
+      $('nickSave').onclick = () => { const v = $('nickEdit').value.trim().slice(0, 20); if (!v) return; update('consent', (c) => ({ ...c, nick: v })); };
+    }
+    if ($('editTest')) $('editTest').onclick = () => { S.retake = true; S.answers = {}; setTab('profile'); };
+    if (S.tab === 'settings') $('adultCards').append(pinSettings('parent'), notifySettings(render));
   }
 
   onChange((k) => {

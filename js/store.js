@@ -33,6 +33,8 @@ function stamp(key, ts) { const s = stamps(); s[key] = ts; localStorage.setItem(
 export const room = () => localStorage.getItem(PREFIX + '_room') || '';
 let es = null, syncState = 'off', joining = false, joinTimer = null, seen = new Set();
 export const syncStatus = () => syncState;
+/** Сколько изменений ждут отправки (офлайн-очередь). */
+export const pendingCount = () => dirty().size;
 // Ключи, которые не удалось отправить (не было сети): при переподключении отправим их, а не возьмём с сервера.
 const dirty = () => { try { return new Set(JSON.parse(localStorage.getItem(PREFIX + '_dirty')) || []); } catch { return new Set(); } };
 function markDirty(key, on) { const d = dirty(); if (on) d.add(key); else d.delete(key); localStorage.setItem(PREFIX + '_dirty', JSON.stringify([...d])); }
@@ -54,6 +56,13 @@ function push(key, value, ts, fresh = false) {
     })
     .catch(() => markDirty(key, true));
 }
+/** Офлайн-очередь: отправить всё, что не ушло (вызывается при возврате связи и раз в 15 с). */
+export function flushDirty() {
+  if (!room() || !navigator.onLine) return;
+  if (!es || es.readyState === 2) connectRoom();          // поток событий закрылся — переподключаемся (он сам отправит очередь)
+  else for (const k of dirty()) push(k, get(k), Date.now(), true);
+}
+setInterval(() => { if (dirty().size && !joining) flushDirty(); }, 15000);
 function setSync(s) { if (s !== syncState) { syncState = s; emit('_sync'); } }
 export function connectRoom() {
   es?.close(); es = null;

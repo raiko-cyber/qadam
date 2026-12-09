@@ -6,7 +6,7 @@ import { mountAbc } from './abc.js';
 import { mountCards } from './cards.js';
 import { startClassLink } from './classlink.js';
 import { t, langSwitch, bindLang } from './i18n.js';
-import { onChange, connectRoom, get, set } from './store.js';
+import { onChange, connectRoom, get, set, pendingCount, flushDirty } from './store.js';
 import { applySettings } from './settings.js';
 import { mascotSVG } from './mascot.js';
 import { renderNav, fadeIn, guard, parseHash } from './nav.js';
@@ -79,6 +79,19 @@ onChange((k) => { if (k === 'lang') renderNav(); });
 onChange((k) => { if (k === 'lang' && ['meet', 'abc', 'teacher'].includes(mounted)) location.reload(); });
 onChange((k) => { if (['settings', 'profile', '*'].includes(k)) applySettings(); });
 applySettings();
+// Офлайн: понятная плашка для взрослых (ребёнку технические сообщения не показываем)
+let netT = null;
+function netbar(state) {
+  const bar = document.getElementById('netbar'); if (!bar) return;
+  clearTimeout(netT);
+  if (state === 'off') { const n = pendingCount(); bar.textContent = '📴 ' + t('netOff') + (n ? ' (' + n + ' ' + t('netWait') + ')' : ''); bar.className = 'netbar off'; bar.hidden = false; }
+  else if (state === 'back') { bar.textContent = '✅ ' + t('netBack'); bar.className = 'netbar back'; bar.hidden = false; netT = setTimeout(() => { bar.hidden = true; }, 4000); }
+  else bar.hidden = true;
+}
+addEventListener('offline', () => netbar('off'));
+addEventListener('online', () => { netbar('back'); flushDirty(); });
+onChange(() => { if (!navigator.onLine) netbar('off'); });
+if (!navigator.onLine) netbar('off');
 connectRoom();
 startClassLink();
 addEventListener('hashchange', route);

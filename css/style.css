@@ -749,3 +749,24 @@ body[data-motion="off"] #app.fadein{animation:none}
 .steps-note{font-size:1.2rem;font-weight:700}
 body[data-motion="off"] .sfly{animation:none}
 @media (prefers-reduced-motion:reduce){.sfly{animation:none}}
+
+/* ===== Размер текста ===== */
+html[data-text="large"]{font-size:112.5%}
+html[data-text="xl"]{font-size:125%}
+.dangerzone{border:2px solid #F2C7B8}
+#childCard input{max-width:320px}
+
+/* ===== Загрузка, офлайн, зоны нажатия ===== */
+.thinking .lumik{width:120px;height:120px;margin:0 auto;animation:think 1.6s ease-in-out infinite}
+@keyframes think{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.think-dots{display:flex;gap:8px;justify-content:center}
+.think-dots i{width:10px;height:10px;border-radius:50%;background:var(--pri);animation:tdot 1.2s ease-in-out infinite}
+.think-dots i:nth-child(2){animation-delay:.2s}.think-dots i:nth-child(3){animation-delay:.4s}
+@keyframes tdot{0%,100%{opacity:.3}50%{opacity:1}}
+body[data-motion="off"] .thinking .lumik,body[data-motion="off"] .think-dots i{animation:none}
+@media (prefers-reduced-motion:reduce){.thinking .lumik,.think-dots i{animation:none}}
+.netbar{position:sticky;top:0;z-index:55;padding:10px 16px;text-align:center;font-weight:700}
+.netbar.off{background:#FFE7C2;color:#5A3B00}.netbar.back{background:#D8F3E2;color:#1D5B36}
+.netbar[hidden]{display:none}
+body[data-route="child"] .netbar{display:none}
+.opt,.tabs button,.lang button,.langsw button,.chead .btn,.phead .btn{min-height:48px}

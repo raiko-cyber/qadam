@@ -223,7 +223,7 @@ export function mountTeacher(root) {
       set('lesson', { nick: S.lessonNick, ts: Date.now(), by: 'teacher' });
       open('#child', 'qadam-child');
     };
-    $('#leave').onclick = () => { if (confirm(tt('leaveQ'))) { set('teacher', null); set('teacherResults', null); set('lesson', null); setClass(''); S.results = []; render(); } };
+    $('#leave').onclick = () => confirmBox(tt('leaveQ'), t('exitYes'), t('exitNo'), () => { set('teacher', null); set('teacherResults', null); set('lesson', null); setClass(''); S.results = []; render(); });
   }
 
   render(); pull();

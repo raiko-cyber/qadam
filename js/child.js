@@ -383,7 +383,8 @@ export function mountChild(root) {
             <div class="ftarr">→</div><div class="ft then"><small>${t('then')}</small><span>${interestOf(p).icon}</span><b>${pick(interestOf(p))}</b></div></div>
           <button class="btn primary huge" id="go">📷 ${t('start')}</button></div>`; break;
       case 'loading':
-        full = `<div class="center"><div class="spinner"></div><h2>${t('loading')}</h2></div>`; break;
+        // Лумик «думает», пока грузится камера и модель
+        full = `<div class="center thinking" role="status">${mascotSVG('lumik think-lumik')}<h2>${t('loading')}</h2><div class="think-dots" aria-hidden="true"><i></i><i></i><i></i></div></div>`; break;
       case 'camerr':
         full = `<div class="center"><div class="big-emoji">📷</div><h1>${t('childCamErr')}</h1><p class="muted">${t('e_' + S.camErr)}</p>
           <button class="btn primary" id="go">↻ ${t('start')}</button></div>`; break;

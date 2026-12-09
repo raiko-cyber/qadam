@@ -54,7 +54,7 @@ try {
   log('"Да" → left to:', JSON.stringify(await hash(p)), '| saved:', rec?.result, rec?.endedBy);
   if (!rec || rec.result === 'active') bad('progress not saved on exit');
   // ---- пин-код и «Выйти» ----
-  await p.goto(B + '#parent/profile'); await p.waitForTimeout(800);
+  await p.goto(B + '#parent/settings'); await p.waitForTimeout(800);
   await p.fill('#pinNew', '2580'); await p.click('#pinSave'); await p.waitForTimeout(300);
   await p.click('#logoutBtn'); await p.click('#confirmYes'); await p.waitForTimeout(1200);
   log('after logout:', JSON.stringify(await hash(p)), '| data kept:', await p.evaluate(() => !!localStorage.getItem('qadam.consent')));
@@ -94,6 +94,32 @@ try {
   log('quiet hours saved:', await phone.evaluate(() => localStorage.getItem('qadam.quietHours')));
   await phone.click('#clearNotes'); await phone.click('#confirmYes'); await phone.waitForTimeout(500);
   log('cleared:', await phone.locator('.notes li').count() === 0);
+  // ---- офлайн: плашка и очередь ----
+  await phone.goto(B + '#parent/settings'); await phone.waitForTimeout(1000);
+  await phone.context().setOffline(true); await phone.waitForTimeout(500);
+  log('offline bar:', await phone.locator('#netbar').isVisible() ? await phone.locator('#netbar').innerText() : 'hidden');
+  await phone.fill('#nickEdit', 'Офлайн'); await phone.click('#nickSave'); await phone.waitForTimeout(800);
+  log('queued while offline:', await phone.evaluate(() => localStorage.getItem('qadam._dirty')));
+  await phone.context().setOffline(false);
+  let synced = false; for (let i = 0; i < 30 && !synced; i++) { await phone.waitForTimeout(500); synced = await tab.evaluate(() => JSON.parse(localStorage.getItem('qadam.consent') || 'null')?.nick === 'Офлайн'); }
+  log('sent after reconnect:', synced, '| bar:', await phone.locator('#netbar').innerText().catch(() => ''));
+  if (!synced) bad('offline change was not sent after reconnect');
+  // ---- настройки: размер текста, имя ребёнка, удалить всё (и на сервере) ----
+  await phone.goto(B + '#parent/settings'); await phone.waitForTimeout(800);
+  await phone.click('[data-set="text:xl"]'); await phone.waitForTimeout(300);
+  log('text size:', await phone.evaluate(() => document.documentElement.dataset.text + ' ' + getComputedStyle(document.documentElement).fontSize));
+  await phone.fill('#nickEdit', '<b>Тимур</b>'); await phone.click('#nickSave'); await phone.waitForTimeout(1500);
+  log('nick on tablet:', await tab.evaluate(() => JSON.parse(localStorage.getItem('qadam.consent') || 'null')?.nick), '| rendered as text:', await phone.locator('.phead b, .pmain h2 b').count() === 0);
+  await phone.screenshot({ path: D + 'n-settings.png', fullPage: true });
+  log('tablet has profile before wipe:', await tab.evaluate(() => !!localStorage.getItem('qadam.profile')));
+  await phone.click('#wipeAll'); await phone.click('#confirmYes'); await phone.waitForTimeout(2500);
+  const wiped = await tab.evaluate(() => ({ profile: localStorage.getItem('qadam.profile'), log: localStorage.getItem('qadam.log'), consent: localStorage.getItem('qadam.consent') }));
+  log('after wipe on tablet:', JSON.stringify(wiped));
+  if (wiped.profile && wiped.profile !== 'null') bad('wipe did not reach the other device');
+  // новое устройство в той же комнате не получает старые данные с сервера
+  const fresh = await (await browser.newContext({ serviceWorkers:'block' })).newPage();
+  await fresh.goto(B); await fresh.evaluate((R) => { localStorage.clear(); localStorage.setItem('qadam._room', R); }, R); await fresh.reload(); await fresh.waitForTimeout(2500);
+  log('server copy after wipe:', await fresh.evaluate(() => localStorage.getItem('qadam.consent') + ' ' + localStorage.getItem('qadam.notes')));
   // ---- история ----
   const hp = await (await unlock(await browser.newContext({ serviceWorkers:'block', viewport:{ width:1100, height:900 } }))).newPage(); hp.on('pageerror', e => bad('hist: ' + e.message));
   await hp.goto(B + '#parent/history');

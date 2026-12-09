@@ -1,6 +1,6 @@
 // Офлайн: сеть в приоритете, при отсутствии сети — кэш. Всё, что было загружено один раз (включая модель), работает без интернета.
 // Видео-образцы кэшируются заранее целиком: браузер просит их кусками (Range → 206), а кусок в кэш не положить.
-const CACHE = 'qadam-v9';
+const CACHE = 'qadam-v10';
 const PRE = ['media/index.json', 'media/brush.mp4', 'media/clap.mp4', 'media/smile.mp4', 'media/wash.mp4', 'media/wave.mp4'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => Promise.all(PRE.map((u) => c.add(u).catch(() => {}))))); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
