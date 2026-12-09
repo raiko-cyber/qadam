@@ -2,3 +2,5 @@ node_modules/
 *.log
 .env
 .claude/
+tests/*.png
+tests/*.csv
