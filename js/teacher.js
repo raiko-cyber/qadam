@@ -6,6 +6,8 @@ import { TASKS } from './tasks.js';
 import { setClass } from './classlink.js';
 import { logout, pinSettings, confirmBox } from './gate.js';
 import { ring, bell } from './notify.js';
+import { historyFeed } from './history.js';
+import { parseHash } from './nav.js';
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 const L = {
@@ -69,7 +71,10 @@ export function mountTeacher(root) {
       set('teacherResults', S.results.slice(-5000));
       S.updatedAt = Date.now();
     } catch {}
-    if (!root.querySelector('input:focus, select:focus')) render();
+    // в истории не сбрасываем выбранные фильтры, если нового нет
+    const inHist = /^(history|student\/)/.test(parseHash().sub);
+    if (!root.querySelector('input:focus, select:focus') && (!inHist || S.lastCount !== S.results.length)) render();
+    S.lastCount = S.results.length;
   }
 
   function inPeriod(r) {
@@ -126,8 +131,22 @@ export function mountTeacher(root) {
     row.append(read, clr); box.append(row);
     return box;
   }
+  /** История ученика (#teacher/student/<ник>) или всего класса (#teacher/history). */
+  function renderHistory(sub) {
+    const nick = sub.startsWith('student/') ? decodeURIComponent(sub.slice(8)) : null;
+    root.innerHTML = `<div class="parent teacher"><header class="phead"><a class="logo" href="#">Қадам</a>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
+      <main class="pmain"><section class="card" id="tHist"><h2></h2><p><a class="btn outline small" href="#teacher">← ${tt('journal')}</a></p></section></main></div>`;
+    bindLang(root);
+    root.querySelector('#logoutBtn').onclick = () => logout('teacher');
+    root.querySelector('#tHist h2').textContent = '📅 ' + (nick ? t('h_studentHist') + ': ' + nick : t('h_classHist'));
+    const recs = nick ? S.results.filter((r) => r.nick === nick) : S.results;
+    root.querySelector('#tHist').append(historyFeed(recs, { withNick: !nick, period: 'all', emptyKey: 'h_emptyT', onNick: (n) => { location.hash = '#teacher/student/' + encodeURIComponent(n); } }));
+  }
+  addEventListener('hashchange', () => { if (parseHash().base === 'teacher') render(); });
   function render() {
     const c = cls();
+    const sub = parseHash().sub;
+    if (c && (sub === 'history' || sub.startsWith('student/'))) return renderHistory(sub);
     if (!c) {
       root.innerHTML = `<div class="parent teacher"><header class="phead"><a class="logo" href="#">Қадам</a>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
         <main class="pmain"><section class="card"><h1>👩‍🏫 ${tt('title')}</h1>
@@ -159,11 +178,11 @@ export function mountTeacher(root) {
         <p class="muted small">${tt('howJoin')}</p></section>
       <section class="card"><h2>📒 ${tt('journal')} <small class="muted">${S.updatedAt ? '· ' + tt('updated') + ' ' + new Date(S.updatedAt).toTimeString().slice(0, 5) : ''}</small></h2>
         <div class="opts">${['today', 'week', 'all'].map((p) => `<button class="opt ${S.period === p ? 'on' : ''}" data-period="${p}">${tt(p)}</button>`).join('')}
-          <button class="btn outline small" id="csv">${tt('csv')}</button></div>
+          <button class="btn outline small" id="csv">${tt('csv')}</button><a class="btn outline small" id="classHist" href="#teacher/history">📅 ${t('h_classHist')}</a></div>
         ${students.length ? `<div class="jwrap"><table class="journal"><thead><tr><th>${tt('students')}</th>
           ${taskIds.map((id) => `<th>${TASKS[id].icon}<small>${esc(pick(TASKS[id].name))}</small></th>`).join('')}
           <th>${tt('passed')}</th><th>${tt('indep')}</th><th>${tt('mark')}</th></tr></thead><tbody>
-          ${rows.map((r) => `<tr><th>${esc(r.nick)}</th>${r.cells.map((x) => { const [ic, cl] = x.b ? CELL[x.b.result] : ['—', 'c-none'];
+          ${rows.map((r) => `<tr><th><a class="linkbtn" data-hist="${esc(r.nick)}" href="#teacher/student/${encodeURIComponent(r.nick)}">${esc(r.nick)}</a></th>${r.cells.map((x) => { const [ic, cl] = x.b ? CELL[x.b.result] : ['—', 'c-none'];
               return `<td class="${cl}" title="${x.n} ${tt('attempts')}">${ic}</td>`; }).join('')}
             <td><b>${r.passed}/${taskIds.length}</b></td><td>${Math.round(r.self / taskIds.length * 100)}%</td>
             <td><input class="markin" data-mark="${esc(r.nick)}" value="${esc(c.marks?.[r.nick] || '')}" placeholder="${tt('markPh')}" maxlength="200"></td></tr>`).join('')}

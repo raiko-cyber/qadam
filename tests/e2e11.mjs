@@ -94,6 +94,51 @@ try {
   log('quiet hours saved:', await phone.evaluate(() => localStorage.getItem('qadam.quietHours')));
   await phone.click('#clearNotes'); await phone.click('#confirmYes'); await phone.waitForTimeout(500);
   log('cleared:', await phone.locator('.notes li').count() === 0);
+  // ---- история ----
+  const hp = await (await unlock(await browser.newContext({ serviceWorkers:'block', viewport:{ width:1100, height:900 } }))).newPage(); hp.on('pageerror', e => bad('hist: ' + e.message));
+  await hp.goto(B + '#parent/history');
+  await hp.evaluate(() => { localStorage.clear(); const D = 864e5, now = Date.now();
+    localStorage.setItem('qadam.consent', JSON.stringify({ nick:'Алма', ts:1 })); localStorage.setItem('qadam.profile', JSON.stringify({ format:'mixed', steps:1, ts:1 }));
+    localStorage.setItem('qadam.log', JSON.stringify([
+      { id:'a', taskId:'clap', result:'done', level:0, format:'mixed', formatsTried:['mixed'], startedAt:now - 60000, endedAt:now - 50000 },
+      { id:'b', taskId:'wave', result:'done', level:1, format:'slow', formatsTried:['mixed','slow'], startedAt:now - D - 60000, endedAt:now - D },
+      { id:'c', taskId:'raise', result:'done_help', format:'mixed', startedAt:now - 3 * D, endedAt:now - 3 * D + 9000 },
+      { id:'d', taskId:'clap', result:'stopped', startedAt:now - 20 * D, endedAt:now - 20 * D + 5000 },
+      { id:'e', taskId:'raise', result:'done', level:0, format:'<img src=x onerror=alert(1)>', startedAt:now - 2 * D, endedAt:now - 2 * D } ])); });
+  await hp.reload(); await hp.waitForTimeout(1200);
+  const days = await hp.locator('.hist-day').allInnerTexts();
+  log('history days (week):', JSON.stringify(days));
+  if (days[0] !== 'Сегодня' || days[1] !== 'Вчера') bad('day labels wrong');
+  const items = await hp.locator('.hist-item').allInnerTexts();
+  log('items:', items.map(s => s.replace(/\s+/g, ' ')).join(' | '));
+  log('xss safe:', await hp.locator('.hist img').count() === 0);
+  await hp.click('[data-period=month]'); await hp.waitForTimeout(200);
+  log('month items:', await hp.locator('.hist-item').count());
+  await hp.selectOption('#histTask', 'raise'); await hp.waitForTimeout(200);
+  log('raise only:', await hp.locator('.hist-item').count());
+  await hp.screenshot({ path: D + 'n-history.png', fullPage: true });
+  // ученик: «Мои шаги»
+  await hp.goto(B + '#child'); await hp.waitForTimeout(1000);
+  await hp.click('#stepsGo'); await hp.waitForTimeout(600);
+  const fl = await hp.locator('.stepsov .sfly').count();
+  log('child steps fireflies:', fl, '| digits shown:', /\d/.test(await hp.locator('.stepsov').innerText()));
+  if (fl !== 4) bad('steps fireflies count');
+  await hp.screenshot({ path: D + 'n-steps.png' });
+  await hp.click('#stepsClose');
+  // учитель: история класса и ученика
+  await hp.goto(B + '#teacher'); await hp.waitForTimeout(1500);
+  await hp.evaluate(() => { const now = Date.now();
+    localStorage.setItem('qadam.teacher', JSON.stringify({ code:'TSTHIS', key:'k'.repeat(32), name:'Группа', students:['Аян','Мира'], tasks:[], marks:{}, ts:now }));
+    localStorage.setItem('qadam.teacherResults', JSON.stringify([
+      { id:'r1', nick:'Аян', taskId:'clap', result:'done', level:0, format:'picture', startedAt:now - 9000, endedAt:now - 5000 },
+      { id:'r2', nick:'Мира', taskId:'wave', result:'done_help', format:'mixed', startedAt:now - 8000, endedAt:now - 4000 } ])); });
+  await hp.goto(B + '#teacher/history'); await hp.reload(); await hp.waitForTimeout(1500);
+  log('class history items:', await hp.locator('#tHist .hist-item').count(), '| crumbs:', await crumbs(hp));
+  await hp.click('#tHist [data-hist="Мира"]'); await hp.waitForTimeout(600);
+  log('student view:', decodeURIComponent(await hash(hp)), '| items:', await hp.locator('#tHist .hist-item').count(), '| crumbs:', await crumbs(hp));
+  await hp.screenshot({ path: D + 'n-thist.png' });
+  await hp.goBack(); await hp.waitForTimeout(600);
+  log('back to class history:', await hash(hp));
   if (globalThis.extra) await globalThis.extra(p, ctx, log, bad);
 } catch (e) { log('FAIL', e.message); bad(e.message); }
 log('errors:', JSON.stringify(errs));

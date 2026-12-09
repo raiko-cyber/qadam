@@ -253,6 +253,25 @@ export function mountChild(root) {
     const ov = root.querySelector('.cardsov'); ov.hidden = false;
     mountCards(ov, { onClose: () => { ov.hidden = true; ov.textContent = ''; } });
   }
+  /** «Мои шаги»: дорожка со светлячками за выполненные задания — без цифр и оценок. */
+  function openSteps() {
+    const done = (get('log', []) || []).filter((r) => r.result === 'done' || r.result === 'done_help').slice(-24);
+    const ov = document.createElement('div'); ov.className = 'stepsov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    const box = document.createElement('div'); box.className = 'steps-box';
+    const h = document.createElement('h2'); h.textContent = '✨ ' + t('stepsTitle'); box.append(h);
+    const W = 900, H = 260, n = Math.max(done.length, 1);
+    const pt = (i) => { const x = 50 + (W - 160) * (n === 1 ? 0.5 : i / (n - 1)); return [x, H / 2 + Math.sin(i * 0.9) * 70]; };
+    let path = 'M20 ' + H / 2; for (let i = 0; i < n; i++) { const [x, y] = pt(i); path += ' L' + x.toFixed(0) + ' ' + y.toFixed(0); } path += ' L' + (W - 60) + ' ' + H / 2;
+    const flies = done.map((r, i) => { const [x, y] = pt(i); return '<g class="sfly" style="animation-delay:' + (-i * 0.37).toFixed(2) + 's"><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="22" class="sglow"/><circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="9" class="score"/></g>'; }).join('');
+    const svg = document.createElement('div'); svg.className = 'steps-path';
+    svg.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + t('stepsSub') + '"><path d="' + path + '" class="sroad"/>' + flies + '</svg>';   // только числа и наши классы
+    const lum = document.createElement('div'); lum.className = 'steps-lumik'; lum.innerHTML = mascotSVG('lumik idle-lumik happy');
+    box.append(svg, lum);
+    const p = document.createElement('p'); p.className = 'steps-note'; p.textContent = done.length ? t('stepsSub') : t('stepsEmpty'); box.append(p);
+    const x = document.createElement('button'); x.className = 'btn primary huge'; x.id = 'stepsClose'; x.textContent = t('close'); x.onclick = () => ov.remove();
+    box.append(x); ov.append(box); root.append(ov); x.focus();
+    speak({ ru: done.length ? 'Смотри, сколько светлячков ты зажёг!' : 'Сделай задание — и загорится светлячок.', kk: done.length ? 'Қара, қанша жарқырауық жақтың!' : 'Тапсырманы жаса — жарқырауық жанады.' }, lang(), { quiet: true });
+  }
   function askExit(target) { S.exitTarget = target; root.querySelector('.exitov').hidden = false; }
   // «Назад»/«Домой»/системная «назад» во время задания не выкидывают сразу — сначала вопрос «Закончить?»
   guard.busy = () => STAGE_PHASES.includes(S.phase) && S.phase !== 'done' && !S.leaving;
@@ -320,7 +339,7 @@ export function mountChild(root) {
       ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}" data-src="teacher"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
     const left = Math.max(0, 3 - doneTodayCount());
     const air = left ? `<span class="topic meet-go air-go locked"><span>🎻</span>${t('airLocked', { n: left })}</span>` : `<a class="topic meet-go air-go" id="airGo" href="games/air-strings.html"><span>🎻</span>${t('airGo')}</a>`;
-    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span><span class="tg-t">${t('meetGo')}<small>${t('childTest')}</small></span></a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a><a class="topic meet-go cards-go" id="cardsGo" href="#cards"><span>💬</span><span class="tg-t">${t('cards')}<small>${t('cardsSub')}</small></span></a>${air}</div>`;
+    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span><span class="tg-t">${t('meetGo')}<small>${t('childTest')}</small></span></a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a><a class="topic meet-go cards-go" id="cardsGo" href="#cards"><span>💬</span><span class="tg-t">${t('cards')}<small>${t('cardsSub')}</small></span></a><button class="topic meet-go steps-go" id="stepsGo" type="button"><span>✨</span><span class="tg-t">${t('stepsTitle')}<small>${t('stepsSub')}</small></span></button>${air}</div>`;
     return teacher + meetCard + Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
       ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, x]) => `<button class="topic" data-topic="${id}"><span>${x.icon}</span>${pick(x.name)}</button>`).join('')}
       </div></div>`).join('');
@@ -425,6 +444,7 @@ export function mountChild(root) {
     const $ = (id) => root.querySelector('#' + id);
     $('go') && ($('go').onclick = startTask);
     $('finExit') && ($('finExit').onclick = () => { S.exitTarget = ''; exitNow(); });
+    $('stepsGo') && ($('stepsGo').onclick = openSteps);
     $('fin') && ($('fin').onclick = () => { S.phase = 'idle'; S.taskId = null; S.recId = null; S.endKind = null; writeLive(); render(); });
     $('listen') && ($('listen').onclick = say);
     $('listen2') && ($('listen2').onclick = say);

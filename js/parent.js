@@ -13,12 +13,13 @@ import { fillMeetCard } from './radar.js';
 import { parseHash, renderNav } from './nav.js';
 import { logout, pinSettings, confirmBox } from './gate.js';
 import { ring, bell, notifySettings } from './notify.js';
+import { historyFeed } from './history.js';
 
 const CAMCHECK_TTL = 12 * 3600 * 1000;
 
 export function mountParent(root) {
   const openTest = sessionStorage.getItem('qadam.openTest') === '1'; sessionStorage.removeItem('qadam.openTest');
-  const TABS = ['profile', 'camera', 'task', 'notes', 'report'];
+  const TABS = ['profile', 'camera', 'task', 'notes', 'history', 'report'];
   const hashTab = parseHash().sub.split('/')[0];
   const S = { retake: openTest && !!get('profile'), tab: TABS.includes(hashTab) && !openTest ? hashTab : get('profile') && !openTest ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
   const camOk = () => { const c = get('camcheck'); return c?.ok && age('camcheck') < CAMCHECK_TTL; };
@@ -26,7 +27,7 @@ export function mountParent(root) {
   function shell() {
     const unread = (get('notes', []) || []).filter((n) => !n.read && !n.gone && n.type !== 'done').length;
     const tabs = [['profile', '🧩', t('tabProfile')], ['camera', '📷', t('tabCamera')], ['task', '🎯', t('tabTask')],
-      ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['report', '📋', t('tabReport')]];
+      ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['history', '📅', t('tabHistory')], ['report', '📋', t('tabReport')]];
     return `<div class="parent">
       <header class="phead"><a class="logo" href="#">Қадам</a>
         <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
@@ -70,6 +71,7 @@ export function mountParent(root) {
       case 'task': return taskSection();
       case 'notes': return notesSection();
       case 'report': return reportSection();
+      case 'history': return `<section class="card" id="histCard"><h2>📅 ${t('tabHistory')}${get('consent')?.nick ? ' · ' + esc(get('consent').nick) : ''}</h2></section>`;
     }
   }
 
@@ -384,6 +386,7 @@ export function mountParent(root) {
     root.querySelectorAll('[data-read]').forEach((b) => b.onclick = () => update('notes', (n) => (n || []).map((x) => x.id === b.dataset.read ? { ...x, read: true } : x), []));
     if ($('clearNotes')) $('clearNotes').onclick = () => confirmBox(t('clearQ'), t('clearAll'), t('exitNo'), () => update('notes', (n) => (n || []).map((x) => ({ ...x, read: true, gone: true })), []));
     if (S.tab === 'notes') root.querySelector('.pmain').append(notifySettings(render));
+    if (S.tab === 'history') $('histCard').append(historyFeed(get('log', []) || []));
     const unreadN = (get('notes', []) || []).filter((n) => !n.read && !n.gone).length;
     root.querySelector('.phead').insertBefore(bell(unreadN, () => setTab('notes')), $('logoutBtn'));
     if ($('clearAll')) $('clearAll').onclick = () => { if (confirm(t('clearDemo') + '?')) { resetAll(); S.tab = 'profile'; S.answers = {}; } };

@@ -720,3 +720,32 @@ body[data-motion="off"] #app.fadein{animation:none}
 .notifset .quiettimes{display:flex;gap:8px;align-items:center}
 .notifset input[type=time]{min-height:44px;font:inherit;padding:4px 8px;border-radius:10px;border:1px solid #CFC6F0}
 .btn.danger{color:#B4532A}
+
+/* ===== История ===== */
+.hist-filters{flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.hist-filters .opt{min-height:44px}
+.hist-task{min-height:44px;font:inherit;padding:4px 10px;border-radius:12px;border:1px solid #CFC6F0;background:#fff}
+.hist-day{margin:16px 0 6px;font-size:1rem;color:var(--pri)}
+.hist-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.hist-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#F7F4FF;min-height:48px}
+.hist-item .hi-ic{font-size:1.6rem}
+.hist-item .hi-body{flex:1;display:flex;flex-direction:column}
+.hist-item .hi-out{font-weight:700;white-space:nowrap}
+.hist-item.o-self{box-shadow:inset 4px 0 0 #3FA46A} .hist-item.o-hint{box-shadow:inset 4px 0 0 #E7B640}
+.hist-item.o-adult{box-shadow:inset 4px 0 0 #7C6BE0} .hist-item.o-notDone{box-shadow:inset 4px 0 0 #B9B3CC;opacity:.85}
+.linkbtn{border:0;background:none;padding:0;font:inherit;font-weight:800;color:var(--pri);text-decoration:underline;cursor:pointer}
+.empty{text-align:center;padding:18px;color:#6B6590} .empty .empty-ic{font-size:2.6rem;display:block}
+@media (max-width:600px){.hist-item{flex-wrap:wrap}.hist-item .hi-out{flex-basis:100%;padding-left:40px}}
+/* ===== Мои шаги ===== */
+.stepsov{position:fixed;inset:0;z-index:65;display:grid;place-items:center;background:linear-gradient(180deg,#1C1847 0%,#2A2461 60%,#4B3FA0 100%);padding:16px;overflow:auto}
+.steps-box{max-width:980px;width:100%;text-align:center;color:var(--cream)}
+.steps-box h2{font-size:2rem;margin:4px 0}
+.steps-path svg{width:100%;height:auto}
+.sroad{fill:none;stroke:#FFF4DC55;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 18}
+.sglow{fill:#FFE58A33} .score{fill:#FFE58A}
+.sfly{animation:sfly 2.6s ease-in-out infinite}
+@keyframes sfly{0%,100%{opacity:.7}50%{opacity:1}}
+.steps-lumik .lumik{width:120px;height:120px;margin:-10px auto 0}
+.steps-note{font-size:1.2rem;font-weight:700}
+body[data-motion="off"] .sfly{animation:none}
+@media (prefers-reduced-motion:reduce){.sfly{animation:none}}
