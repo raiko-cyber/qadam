@@ -370,7 +370,7 @@ export function mountChild(root) {
           <div class="fin-row"><button class="btn primary" id="fin">🎯 ${t('more')}</button><button class="btn outline" id="finExit">🚪 ${t('exit')}</button></div>${airBtn()}</div>`; break;
       case 'check':
         // Лумик сразу показывает движение, пока камера ищет ребёнка
-        demo = `<p class="demo-cap">${t('showMe')} ${pick(tk.name)}</p><div class="figure">${figureSVG(S.taskId)}</div>`;
+        demo = `<p class="demo-cap">${t('showMe')} ${pick(tk.name)}</p>${demoHTML(S.taskId)}`;   // видео-образец (если есть) сразу, пока камера ищет ребёнка
         bottom = `<p class="instr">${t(tk.face ? 'c_face' : 'c_nobody')}</p>`; break;
       case 'task': case 'help': {
         const fmt = fmtNow();
