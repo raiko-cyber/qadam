@@ -10,6 +10,7 @@ import { onChange, connectRoom, get, set } from './store.js';
 import { applySettings } from './settings.js';
 import { mascotSVG } from './mascot.js';
 import { renderNav, fadeIn, guard, parseHash } from './nav.js';
+import { needsGate, mountGate, markChildDevice } from './gate.js';
 
 const root = document.getElementById('app');
 let mounted = null;
@@ -62,6 +63,8 @@ function route() {
   mounted = r;
   fadeIn(root);
   document.body.dataset.route = r || 'home';
+  if (['child', 'meet', 'abc', 'cards'].includes(r)) markChildDevice();
+  if ((r === 'parent' || r === 'teacher') && needsGate(r)) { mountGate(root, r, () => { fadeIn(root); (r === 'parent' ? mountParent : mountTeacher)(root); }); return; }
   if (r === 'child') mountChild(root);
   else if (r === 'parent') mountParent(root);
   else if (r === 'teacher') mountTeacher(root);

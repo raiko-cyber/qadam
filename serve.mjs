@@ -15,7 +15,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.task': 'application/octet-stream', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json', '.md': 'text/plain; charset=utf-8' };
 
 // ---------- комнаты синхронизации ----------
-const SYNC_KEYS = new Set(['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'meet']);
+const SYNC_KEYS = new Set(['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'meet', 'pin']);
 // Ограничения, чтобы сервер нельзя было забить мусором
 const MAX_ROOMS = 3000, MAX_CLIENTS = 8, MAX_CLASSES = 1000, MAX_RESULTS = 3000;
 const hits = new Map();   // ip → {n, t}
@@ -87,6 +87,7 @@ async function api(req, res, parts) {
     let msg;
     try { msg = await body(req); } catch { res.writeHead(413).end(); return; }
     if (!SYNC_KEYS.has(msg.key) || typeof msg.ts !== 'number') { res.writeHead(400).end('bad key'); return; }
+    if (msg.key === 'pin' && msg.value != null && !/^[0-9a-f]{64}$/.test(msg.value)) { res.writeHead(400).end('bad pin'); return; }   // только хеш пин-кода
     if (!validValue(msg.key, msg.value)) { console.warn('rejected', msg.key, JSON.stringify(msg.value).slice(0, 300)); res.writeHead(400).end('bad value'); return; }
     // Время записи ставит сервер: часы телефона могут отставать или спешить.
     // Новое изменение (fresh) принимается всегда; при переподключении сравниваем время, но не позже «сейчас».

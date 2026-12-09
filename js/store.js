@@ -26,7 +26,7 @@ export function set(key, value, { remote = false, ts = Date.now(), at = Date.now
 // ---------- синхронизация с другим устройством (телефон родителя) по коду комнаты ----------
 // Передаются только статусы, уведомления и отчёт. Видео с камеры никогда не покидает устройство.
 // Язык не синхронизируется: у родителя и у ребёнка он может быть разным.
-export const SYNC_KEYS = ['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'meet'];
+export const SYNC_KEYS = ['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'meet', 'pin'];
 const DEVICE = (() => { let d = localStorage.getItem(PREFIX + '_device'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(PREFIX + '_device', d); } return d; })();
 const stamps = () => { try { return JSON.parse(localStorage.getItem(PREFIX + '_ts')) || {}; } catch { return {}; } };
 function stamp(key, ts) { const s = stamps(); s[key] = ts; localStorage.setItem(PREFIX + '_ts', JSON.stringify(s)); }

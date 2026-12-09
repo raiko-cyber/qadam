@@ -1,6 +1,7 @@
 // e2e6: алфавит — слушать букву, игра «Найди букву» (без ошибок), оба алфавита.
 import { chromium } from 'playwright-core';
 const b = await chromium.launch({ executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe' });
+{ const _nc = b.newContext.bind(b); b.newContext = async (o) => { const c = await _nc(o); await c.addInitScript(() => { try { sessionStorage.setItem('qadam.adult', '1'); } catch {} }); return c; }; }   // старые тесты: вход взрослого уже выполнен
 const ctx = await b.newContext({viewport:{width:1100,height:900}, serviceWorkers:'block'}); const p = await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:4800/#abc'); await p.waitForSelector('.abcl');
 await p.click('#aAlpha [data-v=kk]'); await p.click('[data-letter="Қ"]'); await p.waitForTimeout(400); 

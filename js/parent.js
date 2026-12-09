@@ -11,6 +11,7 @@ import { settings, setSetting } from './settings.js';
 import { startCamera, stopCamera, Tracker } from './vision.js';
 import { fillMeetCard } from './radar.js';
 import { parseHash, renderNav } from './nav.js';
+import { logout, pinSettings } from './gate.js';
 
 const CAMCHECK_TTL = 12 * 3600 * 1000;
 
@@ -27,7 +28,7 @@ export function mountParent(root) {
       ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['report', '📋', t('tabReport')]];
     return `<div class="parent">
       <header class="phead"><a class="logo" href="#">Қадам</a>
-        <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button>${langSwitch()}</header>
+        <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
       ${liveBar()}
       <nav class="tabs">${tabs.map(([id, ic, label]) => `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${ic} <span>${label}</span></button>`).join('')}</nav>
       <main class="pmain">${section()}</main>
@@ -331,6 +332,8 @@ export function mountParent(root) {
     const $ = (id) => root.querySelector('#' + id);
     root.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => setTab(b.dataset.tab));
     $('openChild').onclick = () => window.open(location.pathname + '#child', 'qadam-child');
+    $('logoutBtn').onclick = () => logout('parent');
+    if (S.tab === 'profile' && get('consent')) root.querySelector('.pmain').append(pinSettings('parent'));
     // профиль
     if ($('agree')) $('agree').onchange = (e) => { $('consentBtn').disabled = !e.target.checked; };
     // выход из демо: стираем демо-данные и показываем настоящее согласие

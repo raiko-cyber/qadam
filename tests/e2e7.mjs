@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core';
 const B = 'http://localhost:4800/';
 const browser = await chromium.launch({ executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true,
   args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required'] });
+{ const _nc = browser.newContext.bind(browser); browser.newContext = async (o) => { const c = await _nc(o); await c.addInitScript(() => { try { sessionStorage.setItem('qadam.adult', '1'); } catch {} }); return c; }; }   // старые тесты: вход взрослого уже выполнен
 const out = []; const log = (...a) => out.push(a.join(' ')); const errs = [];
 try {
   const ctx = await browser.newContext({ permissions:['camera'], serviceWorkers:'block', viewport:{ width:1100, height:800 } });

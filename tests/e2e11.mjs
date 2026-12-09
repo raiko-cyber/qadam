@@ -15,7 +15,14 @@ try {
   // ---- 1. навигация родителя ----
   await p.click('#demoGo'); await p.waitForTimeout(800);
   await p.goto(B + '#parent'); await p.waitForTimeout(800);
-  await (globalThis.adultIn?.(p));
+  // вход взрослого: на этом устройстве открывали экран ребёнка → нужен вход
+  const gate1 = await p.locator('#gate').count();
+  log('gate shown after child screen:', !!gate1); if (!gate1) bad('no adult gate on child device');
+  await p.locator('.holdbtn').hover(); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.up(); await p.waitForTimeout(300);
+  log('short press keeps gate:', await p.locator('#gate').count() === 1);
+  await p.mouse.down(); await p.waitForTimeout(2300); await p.mouse.up(); await p.waitForTimeout(600);
+  log('hold 2 s opens parent:', await p.locator('.parent .tabs').count() === 1);
+  await p.screenshot({ path: D + 'n-gate-after.png' });
   log('parent crumbs:', await crumbs(p));
   await p.click('[data-tab=report]'); await p.waitForTimeout(400);
   log('after report tab:', await hash(p), '|', await crumbs(p));
@@ -46,6 +53,21 @@ try {
   const rec = await p.evaluate(() => (JSON.parse(localStorage.getItem('qadam.log') || '[]')).slice(-1)[0]);
   log('"Да" → left to:', JSON.stringify(await hash(p)), '| saved:', rec?.result, rec?.endedBy);
   if (!rec || rec.result === 'active') bad('progress not saved on exit');
+  // ---- пин-код и «Выйти» ----
+  await p.goto(B + '#parent/profile'); await p.waitForTimeout(800);
+  await p.fill('#pinNew', '2580'); await p.click('#pinSave'); await p.waitForTimeout(300);
+  await p.click('#logoutBtn'); await p.click('#confirmYes'); await p.waitForTimeout(1200);
+  log('after logout:', JSON.stringify(await hash(p)), '| data kept:', await p.evaluate(() => !!localStorage.getItem('qadam.consent')));
+  await p.goto(B + '#parent'); await p.waitForTimeout(800);
+  log('pin pad shown:', await p.locator('.pinpad').count() === 1);
+  for (const d of '1111') await p.click('[data-key="' + d + '"]');
+  await p.waitForTimeout(300); log('wrong pin:', await p.locator('.pin-msg').innerText());
+  await p.screenshot({ path: D + 'n-pin.png' });
+  for (const d of '2580') await p.click('[data-key="' + d + '"]');
+  await p.waitForTimeout(800); const inP = await p.locator('.parent .tabs').count() === 1;
+  log('right pin opens parent:', inP); if (!inP) bad('pin did not open parent');
+  await p.goto(B + '#teacher'); await p.waitForTimeout(600);
+  log('teacher also gated (child device):', await p.locator('#gate').count() === 1);
   if (globalThis.extra) await globalThis.extra(p, ctx, log, bad);
 } catch (e) { log('FAIL', e.message); bad(e.message); }
 log('errors:', JSON.stringify(errs));

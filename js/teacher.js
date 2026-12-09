@@ -4,6 +4,7 @@ import { get, set } from './store.js';
 import { lang, langSwitch, bindLang, pick, t } from './i18n.js';
 import { TASKS } from './tasks.js';
 import { setClass } from './classlink.js';
+import { logout, pinSettings } from './gate.js';
 const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 const L = {
@@ -98,13 +99,16 @@ export function mountTeacher(root) {
   function render() {
     const c = cls();
     if (!c) {
-      root.innerHTML = `<div class="parent teacher"><header class="phead"><a class="logo" href="#">Қадам</a>${langSwitch()}</header>
+      root.innerHTML = `<div class="parent teacher"><header class="phead"><a class="logo" href="#">Қадам</a>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
         <main class="pmain"><section class="card"><h1>👩‍🏫 ${tt('title')}</h1>
         <label class="field">${tt('className')}<input id="cname" maxlength="60"></label>
         <button class="btn primary" id="create">${tt('create')}</button>
         <p class="muted small">🔒 ${tt('stNote')}</p></section>
         <p class="disclaimer">ℹ️ ${t('disclaimer')}</p></main></div>`;
       bindLang(root);
+    root.querySelector('#logoutBtn').onclick = () => logout('teacher');
+    root.querySelector('.pmain').append(pinSettings('teacher'));
+      root.querySelector('#logoutBtn').onclick = () => logout('teacher');
       root.querySelector('#create').onclick = () => {
         const code = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => ALPH[x % ALPH.length]).join('');
         set('teacher', { code, key: newKey(), name: root.querySelector('#cname').value.trim(), students: [], tasks: [], marks: {}, ts: Date.now() });
@@ -115,7 +119,7 @@ export function mountTeacher(root) {
     const { students, taskIds, rows } = table();
     const byNick = {};
     rows.forEach((r) => r.cells.forEach((x) => { if (!x.b || !['done', 'done_help'].includes(x.b.result)) (byNick[r.nick] = byNick[r.nick] || []).push(TASKS[x.id].icon); }));
-    root.innerHTML = `<div class="parent teacher"><header class="phead"><a class="logo" href="#">Қадам</a>${langSwitch()}</header>
+    root.innerHTML = `<div class="parent teacher"><header class="phead"><a class="logo" href="#">Қадам</a>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
       <main class="pmain">
       <section class="card"><h1>👩‍🏫 ${esc(c.name) || tt('title')}</h1>
         <div class="roomcode">${tt('code')}: <b>${c.code}</b></div>

@@ -685,3 +685,27 @@ body[data-motion="off"] .pcard,body[data-motion="off"] .pane.me{transition:none}
 body[data-motion="off"] #app.fadein{animation:none}
 @media (prefers-reduced-motion:reduce){#app.fadein{animation:none}}
 @media (max-width:600px){.navbtn .nv-t{display:none}.crumbs{flex-basis:100%;margin:2px 0 0;font-size:.9rem}.crumbs a{padding:8px 2px}}
+
+/* ===== Вход взрослого ===== */
+.gate{min-height:80vh;display:grid;place-items:center;padding:16px}
+.gate-card{max-width:440px;width:100%;text-align:center}
+.gate-fig .lumik{width:110px;height:110px;margin:0 auto}
+.holdbtn{position:relative;overflow:hidden;width:100%;min-height:64px;border:0;border-radius:20px;background:#EDE7FF;color:var(--night);font:inherit;font-weight:800;font-size:1.1rem;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.holdbtn .hold-fill{position:absolute;inset:0;width:0;background:#B9A6FF;transition:width 0s linear}
+.holdbtn.holding .hold-fill{width:100%;transition-property:width}
+.holdbtn .hold-t{position:relative}
+.holdbtn:focus-visible,.pinkey:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pin-dots{display:flex;gap:14px;justify-content:center;margin:10px 0}
+.pin-dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--pri)}
+.pin-dots i.on{background:var(--pri)}
+.pinpad{display:grid;grid-template-columns:repeat(3,72px);gap:10px;justify-content:center}
+.pinpad .pinkey{height:64px;border:0;border-radius:18px;background:#F3EFFF;font:inherit;font-size:1.5rem;font-weight:800;color:var(--night);cursor:pointer}
+.pinpad .pinkey[data-key="0"]{grid-column:2}
+.pinpad .pinkey[data-key="del"]{grid-column:1;grid-row:4}
+.pin-msg{min-height:1.4em;color:#B4532A;font-weight:700}
+.pin-forgot{margin:10px 0;text-align:left} .pin-forgot summary{cursor:pointer;min-height:48px;display:flex;align-items:center}
+.gate-back{margin-top:12px;display:inline-flex;min-height:48px;align-items:center}
+.confirmov{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:#2A2461E6;padding:20px}
+.confirm-box{background:#FBF8FF;border-radius:28px;padding:22px;text-align:center;max-width:520px;width:100%} .confirm-box h2{color:var(--night)}
+.phead .logoutbtn{min-height:44px}
+.pincard input{font-size:1.4rem;letter-spacing:.4em;max-width:160px}
