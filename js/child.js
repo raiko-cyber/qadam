@@ -7,6 +7,7 @@ import { speak, stopSpeech, chime, melody } from './speech.js';
 import { settings } from './settings.js';
 import { startCamera, stopCamera, Tracker, makeDetector } from './vision.js';
 import { mascotSVG } from './mascot.js';
+import { mountCards } from './cards.js';
 
 /** Награда-сценка по интересу ребёнка: 2–3 секунды мягкого движения, без вспышек. */
 export function rewardScene(interest, icon) {
@@ -98,6 +99,7 @@ export function mountChild(root) {
       update('task', (x) => x && { ...x, status: S.resumeHelp ? 'help' : 'active' });
       // перезагрузка вкладки посреди задания: историю не стираем
       if (!rec().startedAt) log({ nick: get('class')?.nick, classCode: get('class')?.code, taskId: S.taskId, assignedAt: task()?.assignedAt, source: task()?.source || 'parent', startedAt: Date.now(), result: 'active', formatsTried: [], notUnderstood: 0, understood: 0 });
+      S.checkTime = 0;
       setPhase('check');
     } catch (e) {
       cleanup();
@@ -129,13 +131,16 @@ export function mountChild(root) {
     }
     if (S.phase === 'check') {
       S.okFrames = quality.ok ? S.okFrames + 1 : 0;
-      if (S.okFrames > 12) beginLadder();
+      // кого-то видно, но кадр неидеальный (близко, руки не видны) — через 6 с всё равно начинаем, чтобы не застрять
+      S.checkTime = (S.checkTime || 0) + ((lm && lm.length) || blend ? dt : 0);
+      if (S.okFrames > 12 || S.checkTime > 6000) beginLadder();
       return;
     }
     if (S.phase !== 'task' && S.phase !== 'help') return;
     if (!quality.ok) return;                                // не в кадре / темно — не засчитываем, ждём
     const r = S.detector(lm, { blend, now });
     const bar = root.querySelector('.meter i'); if (bar) bar.style.width = Math.round(r.progress * 100) + '%';
+    root.querySelector('.pane.me')?.classList.toggle('doing', !!r.active || r.progress > 0.05);   // ребёнок видит: «вижу, что делаешь»
     if (r.done) return success();
     if (TASKS[S.taskId].duration && r.progress >= 0.5 && !S.halfSaid) { S.halfSaid = true; toast(t('almost')); }
     if (S.phase !== 'task' || S.speaking || S.switching) return;
@@ -242,6 +247,30 @@ export function mountChild(root) {
     speak({ ru: 'Закончим в другой раз.', kk: 'Басқа уақытта жалғастырамыз.' }, lang(), { quiet: true });
   }
 
+  // ---------- карточки и выход ----------
+  function openCards() {
+    const ov = root.querySelector('.cardsov'); ov.hidden = false;
+    mountCards(ov, { onClose: () => { ov.hidden = true; ov.textContent = ''; } });
+  }
+  function askExit() { root.querySelector('.exitov').hidden = false; }
+  /** Выход: задание (если шло) мягко заканчивается, камера выключается, Лумик прощается. */
+  function exitNow() {
+    root.querySelector('.exitov').hidden = true;
+    if (STAGE_PHASES.includes(S.phase) || S.phase === 'ready') {
+      const wasHelp = S.phase === 'help';
+      cleanup();
+      if (S.recId && rec().result === 'active') log({ result: wasHelp ? 'help' : 'stopped', endedAt: Date.now(), endedBy: 'exit' });
+      update('task', (x) => x && x.id === S.recId ? { ...x, status: 'ended' } : x);
+    }
+    S.phase = 'idle'; S.taskId = null; S.recId = null; writeLive();
+    const bye = document.createElement('div'); bye.className = 'byeov';
+    bye.innerHTML = mascotSVG('lumik bye-lumik');
+    const h = document.createElement('h1'); h.textContent = t('bye'); bye.append(h);
+    root.append(bye);
+    speak({ ru: 'До встречи! Ты молодец.', kk: 'Сау бол! Жарайсың.' }, lang(), { quiet: true });
+    setTimeout(() => { location.hash = ''; }, 2600);
+  }
+
   // ---------- спокойный уголок ----------
   function openRest() {
     S.resting = true; stopSpeech();
@@ -286,7 +315,7 @@ export function mountChild(root) {
       ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}" data-src="teacher"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
     const left = Math.max(0, 3 - doneTodayCount());
     const air = left ? `<span class="topic meet-go air-go locked"><span>🎻</span>${t('airLocked', { n: left })}</span>` : `<a class="topic meet-go air-go" id="airGo" href="games/air-strings.html"><span>🎻</span>${t('airGo')}</a>`;
-    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span><span class="tg-t">${t('meetGo')}<small>${t('childTest')}</small></span></a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a>${air}</div>`;
+    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span><span class="tg-t">${t('meetGo')}<small>${t('childTest')}</small></span></a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a><a class="topic meet-go cards-go" id="cardsGo" href="#cards"><span>💬</span><span class="tg-t">${t('cards')}<small>${t('cardsSub')}</small></span></a>${air}</div>`;
     return teacher + meetCard + Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
       ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, x]) => `<button class="topic" data-topic="${id}"><span>${x.icon}</span>${pick(x.name)}</button>`).join('')}
       </div></div>`).join('');
@@ -297,7 +326,9 @@ export function mountChild(root) {
     const tk = TASKS[S.taskId];
     if (!root.querySelector('.child')) {
       // видео камеры создаём один раз, чтобы перерисовка не обрывала поток
-      root.innerHTML = `<div class="child"><header class="chead"><span class="logo">Қадам</span><span class="cstars"></span><button class="btn restbtn" id="restBtn">🫧 <span></span></button></header>
+      root.innerHTML = `<div class="child"><header class="chead"><span class="logo">Қадам</span><span class="cstars"></span><button class="btn cardsbtn" id="cardsBtn">💬 <span></span></button><button class="btn restbtn" id="restBtn">🫧 <span></span></button><button class="btn exitbtn" id="exitBtn">🚪 <span></span></button></header>
+        <div class="cardsov" hidden></div>
+        <div class="exitov" hidden><div class="exit-box">${mascotSVG('lumik exit-lumik')}<h2 class="exit-q"></h2><div class="exit-row"><button class="pcard" id="exitYes"><span class="pc-ic">🚪</span><b></b></button><button class="pcard" id="exitNo"><span class="pc-ic">↩️</span><b></b></button></div></div></div>
         <nav class="plan" hidden></nav>
         <section class="cfull"></section>
         <section class="stage" hidden>
@@ -310,6 +341,10 @@ export function mountChild(root) {
         <div class="restov" hidden><div class="bubbles-bg"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <h2></h2><div class="breathe">${mascotSVG('lumik rest-lumik')}</div><p class="breathe-t"></p><button class="btn primary huge" id="restBack"></button></div></div>`;
       root.querySelector('#restBtn').onclick = openRest;
+      root.querySelector('#cardsBtn').onclick = openCards;
+      root.querySelector('#exitBtn').onclick = askExit;
+      root.querySelector('#exitNo').onclick = () => { root.querySelector('.exitov').hidden = true; };
+      root.querySelector('#exitYes').onclick = exitNow;
       root.querySelector('#restBack').onclick = closeRest;
     }
     let full = '', demo = '', bottom = '';
@@ -330,11 +365,12 @@ export function mountChild(root) {
           <button class="btn primary" id="go">↻ ${t('start')}</button></div>`; break;
       case 'finish':
         full = S.endKind === 'later'
-          ? `<div class="center"><div class="big-emoji">🌙</div><h1>${t('laterTitle')}</h1><button class="btn primary" id="fin">${t('ok')}</button></div>`
+          ? `<div class="center"><div class="big-emoji">🌙</div><h1>${t('laterTitle')}</h1><div class="fin-row"><button class="btn primary" id="fin">${t('ok')}</button><button class="btn outline" id="finExit">🚪 ${t('exit')}</button></div></div>`
           : `<div class="center">${mascotSVG('lumik idle-lumik happy')}<h1>${t('finished')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>
-          <button class="btn primary" id="fin">${t('ok')}</button>${airBtn()}</div>`; break;
+          <div class="fin-row"><button class="btn primary" id="fin">🎯 ${t('more')}</button><button class="btn outline" id="finExit">🚪 ${t('exit')}</button></div>${airBtn()}</div>`; break;
       case 'check':
-        demo = `<div class="figure still">${figureSVG(S.taskId)}</div>`;
+        // Лумик сразу показывает движение, пока камера ищет ребёнка
+        demo = `<p class="demo-cap">${t('showMe')} ${pick(tk.name)}</p><div class="figure">${figureSVG(S.taskId)}</div>`;
         bottom = `<p class="instr">${t(tk.face ? 'c_face' : 'c_nobody')}</p>`; break;
       case 'task': case 'help': {
         const fmt = fmtNow();
@@ -357,6 +393,11 @@ export function mountChild(root) {
     const onStage = STAGE_PHASES.includes(S.phase);
     root.querySelector('.cstars').textContent = stars ? interestOf(p).icon.repeat(Math.min(stars, 8)) + (stars > 8 ? ' ' + stars : '') : '';
     root.querySelector('#restBtn span').textContent = t('rest');
+    root.querySelector('#cardsBtn span').textContent = t('cards');
+    root.querySelector('#exitBtn span').textContent = t('exit');
+    root.querySelector('.exit-q').textContent = t('exitQ');
+    root.querySelector('#exitYes b').textContent = t('exitYes');
+    root.querySelector('#exitNo b').textContent = t('exitNo');
     const plan = root.querySelector('.plan'); plan.hidden = !onStage; plan.innerHTML = planHTML();
     root.querySelector('.l-look').textContent = t('look');
     root.querySelector('.l-you').textContent = t('you');
@@ -378,6 +419,7 @@ export function mountChild(root) {
     applySlow();
     const $ = (id) => root.querySelector('#' + id);
     $('go') && ($('go').onclick = startTask);
+    $('finExit') && ($('finExit').onclick = exitNow);
     $('fin') && ($('fin').onclick = () => { S.phase = 'idle'; S.taskId = null; S.recId = null; S.endKind = null; writeLive(); render(); });
     $('listen') && ($('listen').onclick = say);
     $('listen2') && ($('listen2').onclick = say);

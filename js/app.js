@@ -3,6 +3,7 @@ import { mountParent } from './parent.js';
 import { mountTeacher } from './teacher.js';
 import { mountMeet } from './meet.js';
 import { mountAbc } from './abc.js';
+import { mountCards } from './cards.js';
 import { startClassLink } from './classlink.js';
 import { t, langSwitch, bindLang } from './i18n.js';
 import { onChange, connectRoom, get, set } from './store.js';
@@ -51,7 +52,7 @@ function startDemo() {
 function route() {
   const r = location.hash.replace('#', '');
   if (r === mounted) return;
-  if (['child', 'parent', 'teacher', 'meet', 'abc'].includes(mounted)) { location.reload(); return; }
+  if (['child', 'parent', 'teacher', 'meet', 'abc', 'cards'].includes(mounted)) { location.reload(); return; }
   mounted = r;
   document.body.dataset.route = r || 'home';
   if (r === 'child') mountChild(root);
@@ -59,6 +60,7 @@ function route() {
   else if (r === 'teacher') mountTeacher(root);
   else if (r === 'meet') { document.body.dataset.route = 'child'; mountMeet(root); }
   else if (r === 'abc') { document.body.dataset.route = 'child'; mountAbc(root); }
+  else if (r === 'cards') { document.body.dataset.route = 'child'; mountCards(root, { back: { href: '#child', label: '🏠 ' + (get('lang') === 'kk' ? 'Тапсырмаларға' : 'К заданиям') } }); }
   else home();
 }
 onChange((k) => { if ((k === 'lang' || k === '*') && (!mounted || mounted === 'home')) home(); });

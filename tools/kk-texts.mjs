@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
 const T = new Set(); const add = (s) => { s = String(s || '').trim(); if (s && /[а-яәғқңөұүһі]/i.test(s)) T.add(s); };
 const unq = (s) => s.slice(1, -1).replace(/\\'/g, "'");
-const files = ['child.js', 'tasks.js', 'meet.js', 'abc.js'];
+const files = ['child.js', 'tasks.js', 'meet.js', 'abc.js', 'cards.js'];
 for (const f of files) {
   const s = src(f);
   for (const m of s.matchAll(/kk:\s*('(?:[^'\\]|\\.)*')/g)) add(unq(m[1]));                       // { ru: '…', kk: '…' }

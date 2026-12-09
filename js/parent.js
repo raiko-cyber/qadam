@@ -1,6 +1,7 @@
 // Панель родителя: согласие, тест → профиль, проверка камеры, назначение задания, уведомления, отчёт.
 import { classInfo, setClass } from './classlink.js';
 import { get, set, update, onChange, uid, resetAll, sweepStale, room, newRoom, joinRoom, syncStatus, seenAt } from './store.js';
+import { CARD_BY_ID } from './cards.js';
 // давность по часам этого телефона (часы планшета могут отставать или спешить)
 const age = (key) => Date.now() - seenAt(key);
 import { t, lang, pick, langSwitch, bindLang, QUESTIONS, SCALE } from './i18n.js';
@@ -242,6 +243,7 @@ export function mountParent(root) {
   }
   const noteIcon = (n) => ({ help: '🆘', camera: '📷', done: '⭐' }[n.type] || '🔔');
   function noteText(n) {
+    if (n.type === 'help' && String(n.reason || '').startsWith('card:')) { const c = CARD_BY_ID[String(n.reason).slice(5)]; return '💬 ' + (lang() === 'kk' ? 'Бала карточканы басты' : 'Ребёнок нажал карточку') + (c ? ': «' + pick(c.say) + '»' : ''); }
     if (n.type === 'help') return t(n.reason === 'button' ? 'n_help_button' : 'n_help_ladder');
     if (n.type === 'camera') return t('n_camera') + ': ' + t('e_' + String(n.reason || '').split(':')[1]);
     if (n.type === 'done') return t('n_done') + (n.reason === 'withHelp' ? ' (' + t('rDoneHelp').toLowerCase() + ')' : '');
