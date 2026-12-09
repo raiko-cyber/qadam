@@ -44,7 +44,7 @@ export function mountChild(root) {
   function setPhase(p) { S.phase = p; writeLive(); render(); }
 
   function syncWithTask() {
-    const tk = task();
+    const tk = TASKS[task()?.taskId] ? task() : null;     // неизвестное задание (чужие данные) игнорируем
     if (tk && RESUMABLE.includes(tk.status) && S.phase === 'idle') { S.taskId = tk.taskId; S.recId = tk.id; setPhase('ready'); }
     else if (!tk && !['idle', 'finish'].includes(S.phase)) { cleanup(); setPhase('idle'); }
     else if (tk && tk.id !== S.recId && S.phase !== 'idle') { cleanup(); S.phase = 'idle'; syncWithTask(); }
@@ -52,7 +52,10 @@ export function mountChild(root) {
   }
 
   // ребёнок сам выбрал тему (только с согласия родителя и с лимитом короткой сессии)
-  const recentSelf = () => (get('log', []) || []).filter((r) => r.source === 'child' && Date.now() - (r.startedAt || 0) < SESSION_WINDOW).length;
+  // на уроке у учителя лимит и звёзды считаются для каждого ученика отдельно
+  const pupil = () => get('class')?.nick || null;
+  const recentSelf = () => (get('log', []) || []).filter((r) => r.source === 'child' && (!pupil() || r.nick === pupil()) && Date.now() - (r.startedAt || 0) < SESSION_WINDOW).length;
+  const starsNow = () => pupil() ? (get('log', []) || []).filter((r) => r.nick === pupil() && ['done', 'done_help'].includes(r.result)).length : get('stars', 0);
   function chooseTask(id) {
     if (recentSelf() >= SESSION_LIMIT) { render(); return; }
     set('task', { id: uid(), taskId: id, assignedAt: Date.now(), status: 'assigned', source: 'child' });
@@ -264,7 +267,7 @@ export function mountChild(root) {
   }
 
   function render() {
-    const p = profile(), stars = get('stars', 0), l = lang();
+    const p = profile(), stars = starsNow(), l = lang();
     const tk = TASKS[S.taskId];
     if (!root.querySelector('.child')) {
       // видео камеры создаём один раз, чтобы перерисовка не обрывала поток
@@ -286,7 +289,7 @@ export function mountChild(root) {
     let full = '', demo = '', bottom = '';
     switch (S.phase) {
       case 'idle':
-        if (!get('consent')) { full = `<div class="center"><div class="big-emoji">👩‍👧</div><h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
+        if (!get('consent') && !get('lesson')) { full = `<div class="center"><div class="big-emoji">👩‍👧</div><h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
         if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>`; break; }
         full = `<div class="center">${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>${topicsHTML()}`; break;
       case 'ready':
@@ -361,7 +364,7 @@ export function mountChild(root) {
   }
 
   onChange((k) => {
-    if (['task', 'lang', 'profile', 'consent', 'classTasks', 'class', '*'].includes(k)) syncWithTask();
+    if (['task', 'lang', 'profile', 'consent', 'lesson', 'classTasks', 'class', '*'].includes(k)) syncWithTask();
     if (k === 'ack') onAck();
     if (k === 'settings') render();
   });

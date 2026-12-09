@@ -161,7 +161,8 @@ export function mountTeacher(root) {
     $('#lessonGo').onclick = () => {
       S.lessonNick = $('#lessonNick').value;
       setClass(c.code, S.lessonNick);
-      set('consent', { nick: S.lessonNick, ts: Date.now(), by: 'teacher' });
+      // согласие урока хранится отдельно и не уходит родителю через синхронизацию
+      set('lesson', { nick: S.lessonNick, ts: Date.now(), by: 'teacher' });
       open('#child', 'qadam-child');
     };
     $('#leave').onclick = () => { if (confirm(tt('leaveQ'))) { set('teacher', null); set('teacherResults', null); S.results = []; render(); } };

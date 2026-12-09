@@ -31,13 +31,13 @@ export function mountParent(root) {
     if (!live) return `<div class="live off">🧒 ${t('live')}: ${t('liveNone')}</div>`;
     // экран ребёнка шлёт «я на связи» каждые 5 с; 30 с тишины — честно пишем «нет связи»
     if (Date.now() - live.ts > 30000) return `<div class="live off">🧒 ${t('live')}: ${t('offline')}</div>`;
-    const parts = [t('st_' + live.phase)];
-    if (live.taskId) parts.push(pick(TASKS[live.taskId].name));
-    if (['task', 'help'].includes(live.phase) && live.format) parts.push(t('fmt_' + live.format) + (live.phase === 'task' && live.levels ? ` · ${live.level + 1}/${live.levels}` + (live.attempt ? ` · ${t('attempt')} ${live.attempt + 1}` : '') : ''));
+    const parts = [safe('st_' + live.phase)];
+    if (TASKS[live.taskId]) parts.push(pick(TASKS[live.taskId].name));
+    if (['task', 'help'].includes(live.phase) && live.format) parts.push(safe('fmt_' + live.format) + (live.phase === 'task' && live.levels ? ` · ${live.level + 1}/${live.levels}` + (live.attempt ? ` · ${t('attempt')} ${live.attempt + 1}` : '') : ''));
     if (live.resting) parts.push('🫧 ' + t('rRest'));
-    const hint = live.issue && ['check', 'task', 'help'].includes(live.phase) ? `<div class="hint">💡 ${t('h_' + live.issue)}</div>` : '';
+    const hint = live.issue && ['check', 'task', 'help'].includes(live.phase) ? `<div class="hint">💡 ${safe('h_' + live.issue)}</div>` : '';
     const hidden = live.hidden && ['check', 'task', 'help'].includes(live.phase) ? `<div class="hint">⚠️ ${t('hiddenWarn')}</div>` : '';
-    const ackBtn = live.phase === 'help' ? (isAcked(live.recId) ? `<div class="hint">✅ ${t('ackDone')}</div>` : `<button class="btn primary ackbtn" data-ack="${live.recId || ''}">${t('ackBtn')}</button>`) : '';
+    const ackBtn = live.phase === 'help' ? (isAcked(live.recId) ? `<div class="hint">✅ ${t('ackDone')}</div>` : `<button class="btn primary ackbtn" data-ack="${esc(live.recId || '')}">${t('ackBtn')}</button>`) : '';
     return `<div class="live ${live.phase === 'help' ? 'alarm' : live.phase === 'done' ? 'good' : ''}">🧒 ${t('live')}: <b>${parts.join(' · ')}</b>${hint}${hidden}${ackBtn}</div>`;
   }
 
@@ -200,7 +200,7 @@ export function mountParent(root) {
   function taskSection() {
     const p = get('profile'), tk = get('task');
     const block = !p ? t('needProfile') : !camOk() ? t('needCam') : '';
-    const active = tk && ['assigned', 'active', 'help'].includes(tk.status);
+    const active = tk && TASKS[tk.taskId] && ['assigned', 'active', 'help'].includes(tk.status);
     return `<section class="card"><h2>${t('taskTitle')}</h2>
       ${block ? `<div class="hint big">⚠️ ${block}</div>` : ''}
       ${active ? `<div class="current">${t('current')}: <b>${TASKS[tk.taskId].icon} ${pick(TASKS[tk.taskId].name)}</b> — ${statusLabel(tk.status)}
@@ -225,15 +225,15 @@ export function mountParent(root) {
   function notesSection() {
     const notes = get('notes', []) || [];
     return `<section class="card"><h2>${t('notesTitle')}</h2>
-      ${notes.length ? `<ul class="notes">${notes.map((n) => `<li class="${n.type} ${n.read ? 'read' : ''}"><span>${noteIcon(n)}</span>
-        <div><b>${noteText(n)}</b><small>${fmtTime(n.ts)}${n.taskId ? ' · ' + pick(TASKS[n.taskId].name) : ''}</small></div>
-        ${n.type === 'help' && !n.read && !isAcked(n.recId) && get('task')?.id === n.recId ? `<button class="btn small primary" data-ack="${n.recId}">${t('ackBtn')}</button>` : ''}</li>`).join('')}</ul>
+      ${notes.length ? `<ul class="notes">${notes.map((n) => `<li class="${esc(n.type)} ${n.read ? 'read' : ''}"><span>${noteIcon(n)}</span>
+        <div><b>${esc(noteText(n))}</b><small>${fmtTime(n.ts)}${TASKS[n.taskId] ? ' · ' + pick(TASKS[n.taskId].name) : ''}</small></div>
+        ${n.type === 'help' && !n.read && !isAcked(n.recId) && get('task')?.id === n.recId ? `<button class="btn small primary" data-ack="${esc(n.recId)}">${t('ackBtn')}</button>` : ''}</li>`).join('')}</ul>
         <button class="btn outline" id="markRead">${t('markRead')}</button>` : `<p class="muted">${t('notesEmpty')}</p>`}</section>`;
   }
   const noteIcon = (n) => ({ help: '🆘', camera: '📷', done: '⭐' }[n.type] || '🔔');
   function noteText(n) {
     if (n.type === 'help') return t(n.reason === 'button' ? 'n_help_button' : 'n_help_ladder');
-    if (n.type === 'camera') return t('n_camera') + ': ' + t('e_' + n.reason.split(':')[1]);
+    if (n.type === 'camera') return t('n_camera') + ': ' + t('e_' + String(n.reason || '').split(':')[1]);
     if (n.type === 'done') return t('n_done') + (n.reason === 'withHelp' ? ' (' + t('rDoneHelp').toLowerCase() + ')' : '');
     return '';
   }
@@ -247,14 +247,14 @@ export function mountParent(root) {
     const byFmt = {};
     self.forEach((r) => { byFmt[r.format] = (byFmt[r.format] || 0) + 1; });
     const best = self.length >= 3 ? Object.entries(byFmt).sort((a, b) => b[1] - a[1])[0] : null;
-    const label = (r) => ({ done: t('rDone'), done_help: t('rDoneHelp'), help: t('rHelp'), active: t('rActive'), stopped: t('rStopped') }[r.result] || r.result);
+    const label = (r) => ({ done: t('rDone'), done_help: t('rDoneHelp'), help: t('rHelp'), active: t('rActive'), stopped: t('rStopped') }[r.result] || esc(r.result));
     return `<section class="card"><h2>${t('reportTitle')}${get('consent')?.nick ? ' · ' + esc(get('consent').nick) : ''}</h2>
       <div class="kpis four"><div><b>${self.length}</b><span>${t('kSelf')}</span></div><div><b>${withHelp.length}</b><span>${t('kWithHelp')}</span></div>
         <div><b>${notDone.length}</b><span>${t('kNotDone')}</span></div>
-        <div><b>${best ? t('fmt_' + best[0]) : '—'}</b><span>${t('helps')}${best ? '' : '<br>' + t('fewData')}</span></div></div>
+        <div><b>${best ? safe('fmt_' + best[0]) : '—'}</b><span>${t('helps')}${best ? '' : '<br>' + t('fewData')}</span></div></div>
       ${log.length ? `<table class="rep"><thead><tr><th>${lang() === 'kk' ? 'Уақыты' : 'Время'}</th><th>${t('tabTask')}</th><th>${lang() === 'kk' ? 'Нәтиже' : 'Результат'}</th><th>${t('worked')}</th><th>${t('tries')}</th></tr></thead><tbody>
-        ${log.map((r) => `<tr class="r-${r.result}"><td>${fmtTime(r.startedAt || r.assignedAt)}</td><td>${TASKS[r.taskId] ? TASKS[r.taskId].icon + ' ' + pick(TASKS[r.taskId].name) : ''}${r.source === 'child' ? ` <small class="muted">(${lang() === 'kk' ? 'өзі таңдады' : 'выбрал сам'})</small>` : ''}</td>
-          <td>${label(r)}${r.rests ? ` <small class="muted">· 🫧 ${t('rRest')} ×${r.rests}</small>` : ''}</td><td>${r.format ? t('fmt_' + r.format) : '—'}</td><td>${(r.formatsTried || []).map((f) => t('fmt_' + f)).join(' → ') || '—'}</td></tr>`).join('')}</tbody></table>`
+        ${log.map((r) => `<tr class="r-${esc(r.result)}"><td>${fmtTime(r.startedAt || r.assignedAt)}</td><td>${TASKS[r.taskId] ? TASKS[r.taskId].icon + ' ' + pick(TASKS[r.taskId].name) : ''}${r.source === 'child' ? ` <small class="muted">(${lang() === 'kk' ? 'өзі таңдады' : 'выбрал сам'})</small>` : ''}</td>
+          <td>${label(r)}${r.rests ? ` <small class="muted">· 🫧 ${t('rRest')} ×${r.rests}</small>` : ''}</td><td>${r.format ? safe('fmt_' + r.format) : '—'}</td><td>${(Array.isArray(r.formatsTried) ? r.formatsTried : []).map((f) => safe('fmt_' + f)).join(' → ') || '—'}</td></tr>`).join('')}</tbody></table>`
         : `<p class="muted">${t('reportEmpty')}</p>`}
       <p class="disclaimer">ℹ️ ${t('disclaimer')}</p>
       <button class="btn outline danger" id="clearAll">🗑 ${t('clearDemo')}</button></section>`;
@@ -360,5 +360,7 @@ export function mountParent(root) {
 }
 
 const htmlEl = (h) => { const d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; };
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Всё, что пришло с другого устройства, вставляем только экранированным: чужой код не выполнится.
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safe = (key) => esc(t(key));
 const fmtTime = (ts) => ts ? new Date(ts).toLocaleString(lang() === 'kk' ? 'kk-KZ' : 'ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';

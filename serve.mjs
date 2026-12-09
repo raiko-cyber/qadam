@@ -27,6 +27,27 @@ setInterval(() => {                       // удаляем комнаты бе�
 }, 3600e3).unref();
 const send = (res, msg) => res.write('data: ' + JSON.stringify(msg) + '\n\n');
 
+// Проверка значений: пропускаем только известные статусы и идентификаторы, чтобы чужие данные не сломали панели.
+const ID = /^[a-zA-Z_]{1,20}$/, WORD = /^[a-zA-Z_:]{0,30}$/;
+const PHASES = new Set(['idle', 'ready', 'loading', 'camerr', 'check', 'task', 'help', 'done', 'finish']);
+const FMTS = new Set(['picture', 'audio', 'mixed', 'slow']);
+const optId = (v) => v == null || (typeof v === 'string' && ID.test(v));
+const optFmt = (v) => v == null || FMTS.has(v);
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+function validValue(key, v) {
+  if (v == null) return true;                                     // null = удалить
+  switch (key) {
+    case 'live': return isObj(v) && PHASES.has(v.phase) && optId(v.taskId) && optFmt(v.format) && (v.issue == null || (typeof v.issue === 'string' && ID.test(v.issue)));
+    case 'task': return isObj(v) && ID.test(String(v.taskId)) && ID.test(String(v.status));
+    case 'notes': return Array.isArray(v) && v.length <= 60 && v.every((n) => isObj(n) && ['help', 'camera', 'done'].includes(n.type) && WORD.test(String(n.reason ?? '')) && optId(n.taskId));
+    case 'log': return Array.isArray(v) && v.length <= 250 && v.every((r) => isObj(r) && optId(r.taskId) && ID.test(String(r.result)) && optFmt(r.format)
+      && (r.formatsTried == null || (Array.isArray(r.formatsTried) && r.formatsTried.every((f) => FMTS.has(f)))));
+    case 'stars': return Number.isInteger(v) && v >= 0 && v < 100000;
+    case 'lang': return v === 'ru' || v === 'kk';
+    default: return isObj(v);
+  }
+}
+
 async function body(req, limit = 300000) {
   let size = 0; const chunks = [];
   for await (const c of req) { size += c.length; if (size > limit) throw new Error('too big'); chunks.push(c); }
@@ -50,13 +71,18 @@ async function api(req, res, parts) {
     let msg;
     try { msg = await body(req); } catch { res.writeHead(413).end(); return; }
     if (!SYNC_KEYS.has(msg.key) || typeof msg.ts !== 'number') { res.writeHead(400).end('bad key'); return; }
-    const cur = r.data.get(msg.key);
-    if (!cur || msg.ts >= cur.ts) {
-      const v = { value: msg.value ?? null, ts: msg.ts, from: String(msg.from || '').slice(0, 20) };
-      r.data.set(msg.key, v);
+    if (!validValue(msg.key, msg.value)) { console.warn('rejected', msg.key, JSON.stringify(msg.value).slice(0, 300)); res.writeHead(400).end('bad value'); return; }
+    // Время записи ставит сервер: часы телефона могут отставать или спешить.
+    // Новое изменение (fresh) принимается всегда; при переподключении сравниваем время, но не позже «сейчас».
+    const now = Date.now(), cur = r.data.get(msg.key);
+    const ts = msg.fresh ? Math.max(now, (cur?.ts || 0) + 1) : Math.min(msg.ts, now);
+    let accepted = false;
+    if (!cur || msg.fresh || ts >= cur.ts) {
+      const v = { value: msg.value ?? null, ts, from: String(msg.from || '').slice(0, 20) };
+      r.data.set(msg.key, v); accepted = true;
       for (const c of r.clients) send(c, { key: msg.key, ...v });
     }
-    res.writeHead(204).end();
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ accepted, ts: accepted ? ts : cur.ts }));
     return;
   }
   res.writeHead(405).end();

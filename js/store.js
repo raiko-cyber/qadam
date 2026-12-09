@@ -15,7 +15,7 @@ export function set(key, value, { remote = false, ts = Date.now() } = {}) {
   stamp(key, ts);
   bc?.postMessage({ key });
   emit(key);
-  if (!remote) push(key, value ?? null, ts);
+  if (!remote) push(key, value ?? null, ts, true);
 }
 
 // ---------- синхронизация с другим устройством (телефон родителя) по коду комнаты ----------
@@ -27,10 +27,13 @@ function stamp(key, ts) { const s = stamps(); s[key] = ts; localStorage.setItem(
 export const room = () => localStorage.getItem(PREFIX + '_room') || '';
 let es = null, syncState = 'off';
 export const syncStatus = () => syncState;
-function push(key, value, ts) {
+function push(key, value, ts, fresh = false) {
   const r = room();
   if (!r || !SYNC_KEYS.includes(key)) return;
-  fetch('api/sync/' + r, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value, ts, from: DEVICE }), keepalive: true })
+  // fresh = новое изменение. Сервер ставит своё время и возвращает его — дальше сравниваем по часам сервера.
+  fetch('api/sync/' + r, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value, ts, from: DEVICE, fresh }), keepalive: true })
+    .then((res) => res.ok ? res.json() : null)
+    .then((d) => { if (d?.accepted && (stamps()[key] || 0) === ts) stamp(key, d.ts); })
     .catch(() => {});
 }
 function setSync(s) { if (s !== syncState) { syncState = s; emit('_sync'); } }
@@ -84,6 +87,8 @@ else addEventListener('storage', (e) => { if (e.key?.startsWith(PREFIX)) emit(e.
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 export function resetAll() {
+  // «Удалить всё» стирает и копию на сервере синхронизации, а не только на этом устройстве
+  if (room()) SYNC_KEYS.filter((k) => k !== 'lang').forEach((k) => push(k, null, Date.now(), true));
   Object.keys(localStorage).filter((k) => k.startsWith(PREFIX) && ![PREFIX + 'lang', PREFIX + '_device', PREFIX + '_room'].includes(k))
     .forEach((k) => localStorage.removeItem(k));
   bc?.postMessage({ key: '*' });
