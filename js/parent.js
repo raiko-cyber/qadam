@@ -1,4 +1,5 @@
 // Панель родителя: согласие, тест → профиль, проверка камеры, назначение задания, уведомления, отчёт.
+import { classInfo, setClass } from './classlink.js';
 import { get, set, update, onChange, uid, resetAll, sweepStale, room, newRoom, joinRoom, syncStatus } from './store.js';
 import { t, lang, pick, langSwitch, bindLang, QUESTIONS, SCALE } from './i18n.js';
 import { TASKS, THEMES, INTERESTS, computeProfile, ladderFor, figureSVG } from './tasks.js';
@@ -100,6 +101,7 @@ export function mountParent(root) {
       <p class="disclaimer">ℹ️ ${t('disclaimer')}</p>
       <button class="btn outline" id="retake">↻ ${t('retake')}</button></section>
       ${syncCard()}
+      ${classCard()}
       ${designCard()}
       <section class="card tips"><h2>💚 ${t('tipsTitle')}</h2><ul>${t('tips').map((x) => `<li>${x}</li>`).join('')}</ul></section>`;
   }
@@ -118,6 +120,16 @@ export function mountParent(root) {
       <p class="muted small">🔒 ${t('syncNote')}</p></section>`;
   }
 
+  function classCard() {
+    const c = classInfo();
+    const e = (s) => String(s ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[x]);
+    return `<section class="card" id="classCard"><h2>👩‍🏫 ${t('classTitle')}</h2>
+      ${c ? `<div class="roomcode">${t('syncCode')}: <b>${c.code}</b> · ${e(c.nick)}</div><button class="btn outline small" id="classLeave">${t('syncLeave')}</button>`
+      : `<p class="muted">${t('classIntro')}</p><div class="syncrow"><input id="classCode" maxlength="6" placeholder="${t('syncCodePh')}" autocapitalize="characters">
+        <input id="classNick" maxlength="30" placeholder="${t('classNickPh')}" class="nick"><button class="btn outline" id="classJoin">${t('syncJoin')}</button></div><p class="muted small" id="classErr"></p>`}
+      <p class="muted small">🔒 ${t('classNote')}</p></section>`;
+  }
+
   function designCard() {
     const s = settings();
     const group = (key, label, opts) => `<div class="srow"><b>${label}</b><div class="opts">${opts.map(([v, l]) =>
@@ -127,6 +139,7 @@ export function mountParent(root) {
       ${group('motion', t('sMotion'), [['calm', '〰️ ' + t('sCalm')], ['off', '⏸ ' + t('sMotionOff')]])}
       ${group('look', t('sLook'), [['calm', '🌿 ' + t('sLookCalm')], ['bright', '🌈 ' + t('sLookBright')]])}
       ${group('skeleton', t('sSkeleton'), [['on', '〰️ ' + t('sSkOn')], ['off', '🚫 ' + t('sSkOff')]])}
+      ${group('posture', t('sPosture'), [['stand', '🧍 ' + t('sStand')], ['sit', '🪑 ' + t('sSit')]])}
       <p class="muted small">${t('sNote')}</p></section>`;
   }
 
@@ -134,7 +147,9 @@ export function mountParent(root) {
   function cameraSection() {
     const c = S.camState;
     const row = (ok, label) => `<li class="${ok == null ? '' : ok ? 'yes' : 'no'}">${ok == null ? '○' : ok ? '✓' : '✗'} ${label}</li>`;
+    const ps = settings().posture;
     return `<section class="card"><h2>${t('camTitle')}</h2><p class="muted">${t('camIntro')}</p>
+      <div class="srow"><b>${t('sPosture')}</b><div class="opts">${[['stand', '🧍 ' + t('sStand')], ['sit', '🪑 ' + t('sSit')]].map(([v, l]) => `<button class="opt ${ps === v ? 'on' : ''}" data-set="posture:${v}">${l}</button>`).join('')}</div></div>
       <div class="camcheck">
         <div class="camwrap big" ${S.cam ? '' : 'hidden'}><video id="pv" playsinline muted></video><canvas id="pc"></canvas></div>
         <ul class="checks">
@@ -164,7 +179,7 @@ export function mountParent(root) {
           setTimeout(() => { camStop(); render(); }, 1500);   // проверка прошла — освобождаем камеру для экрана ребёнка
         }
         updateCamUI();
-      });
+      }, { req: { arms: true, headroom: true, sit: settings().posture === 'sit' } });
       await S.cam.tracker.start().catch(() => { throw { code: 'model' }; });
     } catch (e) {
       camStop(); S.camErr = e.code || 'unsupported'; render();
@@ -312,6 +327,8 @@ export function mountParent(root) {
       update('log', (l) => (l || []).map((r) => r.id === tk?.id && (r.result === 'active' || r.result === 'help') ? { ...r, result: r.helpReason ? 'help' : 'stopped' } : r), []);
       set('task', null); set('ack', null);
     };
+    if ($('classJoin')) $('classJoin').onclick = () => { if (!setClass($('classCode').value, $('classNick').value)) $('classErr').textContent = t('classBad'); else render(); };
+    if ($('classLeave')) $('classLeave').onclick = () => { setClass(''); render(); };
     if ($('syncCreate')) $('syncCreate').onclick = () => { newRoom(); render(); };
     if ($('syncJoin')) $('syncJoin').onclick = () => { if (!joinRoom($('syncInput').value)) $('syncErr').textContent = t('syncBad'); else render(); };
     if ($('syncLeave')) $('syncLeave').onclick = () => { joinRoom(''); render(); };

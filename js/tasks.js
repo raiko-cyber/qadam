@@ -1,3 +1,4 @@
+import { settings } from './settings.js';
 // Библиотека заданий по темам, иллюстрации, расчёт профиля и лестница форматов.
 export const THEMES = {
   move: { icon: '🤸', ru: 'Движения', kk: 'Қимыл' },
@@ -45,6 +46,7 @@ export const TASKS = {
   },
 };
 const PRE = { ru: 'Встань перед камерой.', kk: 'Камераның алдына тұр.' };
+const PRE_SIT = { ru: 'Сядь ровно перед камерой.', kk: 'Камераның алдына түзу отыр.' };
 
 /** Особые интересы ребёнка — награда после задания и «Потом» в доске «Сначала — Потом». */
 export const INTERESTS = {
@@ -63,7 +65,8 @@ export const interestOf = (p) => INTERESTS[p?.interest] || INTERESTS.star;
 /** Короткая фраза-инструкция: одно действие, без отрицаний. 2 шага — только если позволяет профиль. */
 export function instruction(taskId, lang, steps = 1) {
   const say = TASKS[taskId].say[lang];
-  return steps === 2 && TASKS[taskId].theme === 'move' ? PRE[lang] + ' ' + say : say;
+  const pre = settings().posture === 'sit' ? PRE_SIT : PRE;
+  return steps === 2 && TASKS[taskId].theme === 'move' ? pre[lang] + ' ' + say : say;
 }
 export const instructionMap = (taskId, steps) => ({ ru: instruction(taskId, 'ru', steps), kk: instruction(taskId, 'kk', steps) });
 

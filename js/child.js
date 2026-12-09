@@ -14,6 +14,7 @@ const SESSION_MAX_MS = 180000;     // камера не работает дол�
 const SESSION_LIMIT = 3;           // сам выбрал тему — не больше 3 заданий за 15 минут
 const SESSION_WINDOW = 15 * 60000;
 const DEFAULT_PROFILE = { format: 'mixed', steps: 1, quiet: true, warnChanges: true, calmPraise: true };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const STAGE_PHASES = ['check', 'task', 'help', 'done'];
 const RESUMABLE = ['assigned', 'active', 'help'];
 
@@ -67,13 +68,13 @@ export function mountChild(root) {
     try {
       S.video = root.querySelector('#cv');
       S.stream = await startCamera(S.video);
-      S.tracker = new Tracker(S.video, root.querySelector('#cc'), onFrame, { face: !!tk.face, req: tk.frame });
+      S.tracker = new Tracker(S.video, root.querySelector('#cc'), onFrame, { face: !!tk.face, req: { ...tk.frame, sit: settings().posture === 'sit' } });
       await S.tracker.start().catch(() => { throw Object.assign(new Error('model'), { code: 'model' }); });
       S.okFrames = 0; S.checkTime = 0; S.outTime = 0; S.sessionTime = 0; S.lastNow = 0; S.noframeSaid = false;
       S.resumeHelp = task()?.status === 'help';
       update('task', (x) => x && { ...x, status: S.resumeHelp ? 'help' : 'active' });
       // перезагрузка вкладки посреди задания: историю не стираем
-      if (!rec().startedAt) log({ taskId: S.taskId, assignedAt: task()?.assignedAt, source: task()?.source || 'parent', startedAt: Date.now(), result: 'active', formatsTried: [], notUnderstood: 0, understood: 0 });
+      if (!rec().startedAt) log({ nick: get('class')?.nick, classCode: get('class')?.code, taskId: S.taskId, assignedAt: task()?.assignedAt, source: task()?.source || 'parent', startedAt: Date.now(), result: 'active', formatsTried: [], notUnderstood: 0, understood: 0 });
       setPhase('check');
     } catch (e) {
       cleanup();
@@ -250,7 +251,14 @@ export function mountChild(root) {
     return steps.map(([ic, k], i) => `<span class="step ${cur.includes(i) ? 'now' : i < doneUpTo ? 'past' : ''}">${i < doneUpTo ? '✓' : ic} ${t(k)}</span>`).join('<span class="arr">→</span>');
   }
   function topicsHTML() {
-    return Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
+    // задания от учителя — сверху; ✓ если этот ребёнок уже сделал сегодня
+    const ct = (get('classTasks') || []).filter((id) => TASKS[id]);
+    const day = new Date(); day.setHours(0, 0, 0, 0);
+    const nick = get('class')?.nick;
+    const doneToday = new Set((get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= day.getTime() && (!nick || r.nick === nick)).map((r) => r.taskId));
+    const teacher = ct.length ? `<div class="theme fromteacher"><h3>📌 ${t('fromTeacher')}</h3><div class="topics">
+      ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
+    return teacher + Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
       ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, x]) => `<button class="topic" data-topic="${id}"><span>${x.icon}</span>${pick(x.name)}</button>`).join('')}
       </div></div>`).join('');
   }
@@ -280,7 +288,7 @@ export function mountChild(root) {
       case 'idle':
         if (!get('consent')) { full = `<div class="center"><div class="big-emoji">👩‍👧</div><h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
         if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>`; break; }
-        full = `<div class="center"><h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>${topicsHTML()}`; break;
+        full = `<div class="center">${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div>${topicsHTML()}`; break;
       case 'ready':
         full = `<div class="center"><h1>${t('newTask')}</h1>
           <div class="firstthen"><div class="ft"><small>${t('first')}</small><span>${tk.icon}</span><b>${pick(tk.name)}</b></div>
@@ -353,7 +361,7 @@ export function mountChild(root) {
   }
 
   onChange((k) => {
-    if (['task', 'lang', 'profile', 'consent', '*'].includes(k)) syncWithTask();
+    if (['task', 'lang', 'profile', 'consent', 'classTasks', 'class', '*'].includes(k)) syncWithTask();
     if (k === 'ack') onAck();
     if (k === 'settings') render();
   });

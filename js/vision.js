@@ -83,17 +83,20 @@ export function analyzeFrame(lm, brightness, req = { arms: true, headroom: true 
     checks.head = checks.dist = checks.body;
     if (!issue && !checks.body) issue = 'face';
   } else {
+    // сидя за столом: локти и руки могут быть скрыты столом, ребёнок ближе к планшету
+    const sit = !!req.sit;
+    const maxSw = sit ? 0.7 : 0.5, minHead = sit ? 0.08 : 0.14;
     const shoulders = vis(ls) && vis(rs) && vis(nose, 0.3);
-    const arms = vis(lm[13], 0.3) || vis(lm[14], 0.3);
-    checks.body = shoulders && (!req.arms || arms);
+    const arms = vis(lm[13], 0.3) || vis(lm[14], 0.3) || vis(lm[15], 0.3) || vis(lm[16], 0.3);
+    checks.body = shoulders && (sit || !req.arms || arms);
     const sw = shoulders ? dist(ls, rs) : 0;
-    checks.dist = sw >= 0.09 && sw <= 0.5;
-    checks.head = shoulders && (!req.headroom || nose.y > 0.14);
+    checks.dist = sw >= 0.09 && sw <= maxSw;
+    checks.head = shoulders && (!req.headroom || nose.y > minHead);
     if (!issue) {
       if (!shoulders) issue = 'notinframe';
       else if (!checks.body) issue = 'arms';
       else if (sw < 0.09) issue = 'far';
-      else if (sw > 0.5) issue = 'close';
+      else if (sw > maxSw) issue = 'close';
       else if (!checks.head) issue = 'headroom';
     }
   }

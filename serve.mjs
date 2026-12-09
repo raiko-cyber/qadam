@@ -62,9 +62,51 @@ async function api(req, res, parts) {
   res.writeHead(405).end();
 }
 
+// ---------- класс учителя: журнал результатов ----------
+// Хранится в памяти сервера; копия — у учителя в браузере (восстанавливается при открытии панели).
+const classes = new Map();   // code → { meta, results: Map(id → result), seen }
+const klass = (code) => {
+  let c = classes.get(code);
+  if (!c) { c = { meta: null, results: new Map(), seen: Date.now() }; classes.set(code, c); }
+  c.seen = Date.now();
+  return c;
+};
+setInterval(() => { for (const [k, c] of classes) if (Date.now() - c.seen > 30 * 24 * 3600e3) classes.delete(k); }, 3600e3).unref();
+const RESULTS = new Set(['done', 'done_help', 'help', 'stopped']);
+const cleanResult = (r) => ({
+  id: String(r.id || '').slice(0, 40), nick: String(r.nick || '').trim().slice(0, 30), taskId: String(r.taskId || '').slice(0, 20),
+  result: String(r.result), format: String(r.format || '').slice(0, 10), formatsTried: (Array.isArray(r.formatsTried) ? r.formatsTried : []).slice(0, 5).map((x) => String(x).slice(0, 10)),
+  source: String(r.source || '').slice(0, 10), startedAt: Number(r.startedAt) || 0, endedAt: Number(r.endedAt) || Date.now(),
+});
+async function classApi(req, res, parts) {
+  const [, , code, sub] = parts;                       // /api/class/CODE[/result|/meta|/restore]
+  if (!ROOM_RE.test(code || '')) { res.writeHead(400).end('bad class'); return; }
+  const c = klass(code);
+  if (req.method === 'GET' && !sub) {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ meta: c.meta, results: [...c.results.values()] }));
+    return;
+  }
+  if (req.method !== 'POST') { res.writeHead(405).end(); return; }
+  let b; try { b = await body(req, 2000000); } catch { res.writeHead(413).end(); return; }
+  const add = (r) => { if (c.results.size < 20000 && r && RESULTS.has(r.result) && r.id && r.nick) c.results.set(String(r.id).slice(0, 40), cleanResult(r)); };
+  if (sub === 'result') add(b);
+  else if (sub === 'meta' && b && typeof b === 'object') {
+    if (!c.meta || (Number(b.ts) || 0) >= (c.meta.ts || 0)) c.meta = {
+      ts: Number(b.ts) || Date.now(), name: String(b.name || '').slice(0, 60),
+      students: (Array.isArray(b.students) ? b.students : []).slice(0, 60).map((s) => String(s).trim().slice(0, 30)).filter(Boolean),
+      tasks: (Array.isArray(b.tasks) ? b.tasks : []).slice(0, 20).map((s) => String(s).slice(0, 20)),
+      marks: Object.fromEntries(Object.entries(b.marks || {}).slice(0, 60).map(([k, v]) => [String(k).slice(0, 30), String(v).slice(0, 200)])),
+    };
+  } else if (sub === 'restore' && Array.isArray(b.results)) b.results.forEach(add);
+  else { res.writeHead(400).end(); return; }
+  res.writeHead(204).end();
+}
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const parts = url.pathname.split('/').filter(Boolean);
+  if (parts[0] === 'api' && parts[1] === 'class') return classApi(req, res, parts).catch(() => { try { res.writeHead(500).end(); } catch {} });
   if (parts[0] === 'api' && parts[1] === 'sync') return api(req, res, parts).catch(() => { try { res.writeHead(500).end(); } catch {} });
   if (url.pathname === '/healthz') { res.writeHead(200).end('ok'); return; }
   let p = decodeURIComponent(url.pathname);

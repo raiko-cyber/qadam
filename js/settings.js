@@ -8,6 +8,7 @@ export function settings() {
     motion: s.motion || 'calm',                         // calm | off
     look: s.look || 'calm',                             // calm | bright
     skeleton: s.skeleton || 'on',                       // on | off — линии тела поверх видео
+    posture: s.posture || 'stand',                      // stand | sit — ребёнок занимается стоя или сидя за столом
   };
 }
 export function setSetting(key, value) { set('settings', { ...(get('settings') || {}), [key]: value }); }
