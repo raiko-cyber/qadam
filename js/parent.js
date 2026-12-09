@@ -30,7 +30,7 @@ export function mountParent(root) {
       ['notes', '🔔', t('tabNotes') + (unread ? ` <b class="badge">${unread}</b>` : '')], ['history', '📅', t('tabHistory')], ['report', '📋', t('tabReport')], ['settings', '⚙️', t('tabSettings')]];
     return `<div class="parent">
       <header class="phead"><a class="logo" href="#">Қадам</a>
-        <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
+        <button class="btn small outline" id="openChild">🧒 ${t('openChild')}</button><a class="btn small outline szlink" href="#safety">🛡 ${lang() === 'kk' ? 'Ұстама' : 'Приступ'}</a>${langSwitch()}<button class="btn small outline logoutbtn" id="logoutBtn">🚪 ${t('g_logout')}</button></header>
       ${liveBar()}
       <nav class="tabs">${tabs.map(([id, ic, label]) => `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${ic} <span>${label}</span></button>`).join('')}</nav>
       <main class="pmain">${section()}</main>

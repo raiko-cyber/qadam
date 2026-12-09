@@ -770,3 +770,21 @@ body[data-motion="off"] .thinking .lumik,body[data-motion="off"] .think-dots i{a
 .netbar[hidden]{display:none}
 body[data-route="child"] .netbar{display:none}
 .opt,.tabs button,.lang button,.langsw button,.chead .btn,.phead .btn{min-height:48px}
+
+/* «Безопасность: приступ» */
+.safety .szbig{width:100%;font-size:1.5rem;padding:22px;background:#d8433a;color:#fff;border:0;border-radius:18px}
+.safety .sztimer{text-align:center;margin:6px 0 10px}.safety .sztimer b{display:block;font-size:4rem;font-variant-numeric:tabular-nums;line-height:1.1}
+.safety .szwarn{display:none;background:#d8433a;color:#fff;padding:12px;border-radius:12px;font-weight:800;text-align:center;margin-bottom:10px}
+body.szalarm .safety .szwarn{display:block;animation:szpulse 1s infinite}
+@keyframes szpulse{50%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){body.szalarm .safety .szwarn{animation:none}}
+.safety .szacts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.safety .szred{background:#d8433a;color:#fff;border:0;font-size:1.2rem}
+.safety .szsteps li{padding:6px 4px;border-radius:8px;opacity:.7}.safety .szsteps li.on{opacity:1;font-weight:800;background:rgba(255,214,102,.25)}
+.safety .szend{width:100%;margin-top:12px;padding:16px}
+.safety .szstat{display:flex;gap:10px;margin-bottom:10px}.safety .szstat div{flex:1;text-align:center;padding:8px;border-radius:12px;background:rgba(127,127,127,.12)}.safety .szstat b{display:block;font-size:1.3rem}
+.safety .szlist{list-style:none;padding:0;max-height:260px;overflow:auto}.safety .szlist li{padding:6px 0;border-bottom:1px solid rgba(127,127,127,.2)}
+.safety .szrow{display:flex;gap:6px;margin-bottom:6px}.safety .szrow input{flex:1;min-width:0}
+.safety textarea{width:100%;box-sizing:border-box}.safety label{display:block;margin:10px 0 4px;font-weight:700}
+.safety .szchips .opt.on{outline:3px solid #f5b83d}
+.szmodal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}
+.szmodal .szbox{max-width:420px;width:100%}.szmodal .szlinks{display:flex;flex-direction:column;gap:8px;margin:10px 0}

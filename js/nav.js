@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 export const guard = { busy: () => false, ask: () => {} };
 export function clearGuard() { guard.busy = () => false; guard.ask = () => {}; }
 
-const BASE = { child: 'nv_child', meet: 'nv_child', abc: 'nv_child', cards: 'nv_child', parent: 'nv_parent', teacher: 'nv_teacher' };
+const BASE = { child: 'nv_child', meet: 'nv_child', abc: 'nv_child', cards: 'nv_child', parent: 'nv_parent', safety: 'nv_parent', teacher: 'nv_teacher' };
 const LEAF = { meet: 'meetGo', abc: 'abcGo', cards: 'cards' };
 const SUB = { profile: 'tabProfile', camera: 'tabCamera', task: 'tabTask', notes: 'tabNotes', report: 'tabReport', history: 'tabHistory', settings: 'tabSettings', steps: 'mySteps' };
 

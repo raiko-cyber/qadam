@@ -1,0 +1,22 @@
+// e2e12: «Безопасность: приступ» — таймер, SOS-окно, запись в дневник, отчёт, казахская озвучка.
+import { chromium } from 'playwright-core';
+const B = 'http://localhost:4800/';
+const browser = await chromium.launch({ executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true, args:['--autoplay-policy=no-user-gesture-required'] });
+const c = await browser.newContext({ viewport:{width:820,height:1180} });
+await c.addInitScript(() => { try { sessionStorage.setItem('qadam.adult', '1'); } catch {} });
+const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type()==='error') errs.push(m.text()); });
+const mp3 = []; p.on('response', r => { if (r.url().includes('/media/kk/')) mp3.push(r.status()); });
+await p.goto(B + '#parent'); await p.waitForTimeout(800);
+console.log('parent has link:', await p.locator('a[href="#safety"]').count());
+await p.goto(B + '#safety'); await p.waitForSelector('#szGo');
+await p.fill('[data-cn="0"]', 'Мама'); await p.fill('[data-cp="0"]', '+7 701 000 00 00'); await p.fill('#szPlan', 'Диазепам по схеме'); await p.click('#szSave');
+await p.click('#szGo'); await p.waitForTimeout(1600);
+console.log('timer:', await p.locator('#sztime').innerText(), '| plan:', await p.locator('.szplan').count());
+await p.click('#szSms'); await p.waitForTimeout(500); console.log('sms links:', await p.locator('.szlinks a').count()); await p.click('#szx');
+await p.click('#szEnd'); await p.click('[data-tr="sleep"]'); await p.fill('#szNote', 'ночью'); await p.click('#szKeep');
+console.log('diary items:', await p.locator('.szlist li').count(), '|', (await p.locator('.szlist li').first().innerText()).replace(/\n/g,' '));
+await p.click('.langsw [data-lang="kk"], [data-lang="kk"]').catch(()=>{}); await p.waitForTimeout(500);
+await p.goto(B + '#safety'); await p.waitForSelector('#szGo'); await p.click('#szGo'); await p.waitForTimeout(2000);
+console.log('kk title:', await p.locator('.logo').innerText(), '| kk mp3:', JSON.stringify(mp3));
+await p.screenshot({ path: process.argv[2] || 'safety.png' });
+console.log('errors:', JSON.stringify(errs)); await browser.close();

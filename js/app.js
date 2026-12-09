@@ -4,6 +4,7 @@ import { mountTeacher } from './teacher.js';
 import { mountMeet } from './meet.js';
 import { mountAbc } from './abc.js';
 import { mountCards } from './cards.js';
+import { mountSafety } from './safety.js';
 import { startClassLink } from './classlink.js';
 import { t, langSwitch, bindLang } from './i18n.js';
 import { onChange, connectRoom, get, set, pendingCount, flushDirty } from './store.js';
@@ -59,7 +60,7 @@ function route() {
   mountedHash = location.hash;
   renderNav();
   if (r === mounted) return;                                   // вложенный экран того же раздела — раздел сам перерисуется
-  if (['child', 'parent', 'teacher', 'meet', 'abc', 'cards'].includes(mounted)) { location.reload(); return; }
+  if (['child', 'parent', 'teacher', 'meet', 'abc', 'cards', 'safety'].includes(mounted)) { location.reload(); return; }
   mounted = r;
   fadeIn(root);
   document.body.dataset.route = r || 'home';
@@ -68,6 +69,7 @@ function route() {
   if (r === 'child') mountChild(root);
   else if (r === 'parent') mountParent(root);
   else if (r === 'teacher') mountTeacher(root);
+  else if (r === 'safety') mountSafety(root);
   else if (r === 'meet') { document.body.dataset.route = 'child'; mountMeet(root); }
   else if (r === 'abc') { document.body.dataset.route = 'child'; mountAbc(root); }
   else if (r === 'cards') { document.body.dataset.route = 'child'; mountCards(root, { back: { href: '#child', label: '🏠 ' + (get('lang') === 'kk' ? 'Тапсырмаларға' : 'К заданиям') } }); }
