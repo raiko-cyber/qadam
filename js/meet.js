@@ -95,7 +95,8 @@ export function mountMeet(root) {
     if (S.resting) return;
     S.idleT = later(() => {                        // мягко повторяем и подсвечиваем пример — без слов «быстрее» и без счётчиков
       S.repeats++;
-      if (S.prompt) say(S.prompt.map, S.prompt);
+      // голосом повторяем не больше 2 раз и только если игра на экране; дальше только мягкая подсветка
+      if (S.prompt && S.repeats <= 2 && !document.hidden && S.alive) say(S.prompt.map, S.prompt);
       root.querySelectorAll('[data-hint]').forEach((el) => el.classList.add('nudge'));
       S.nudge?.(S.repeats);
       idleWatch();
@@ -338,13 +339,16 @@ export function mountMeet(root) {
   function stopForToday() {
     clearTimeout(S.idleT); stopSpeech();
     say(L('Хорошо! Продолжим в другой день. Я буду ждать!', 'Жарайды! Басқа күні жалғастырамыз. Мен күтемін!'));
+    S.prompt = null; clearTimeout(S.idleT);              // игра закончена — больше ничего не повторяем
     const box = $('.mplay'); box.innerHTML = ''; box.className = 'mplay';
     const back = document.createElement('a'); back.className = 'btn primary'; back.id = 'mHome'; back.href = '#child'; back.textContent = '🏠 ' + pick(L('К заданиям', 'Тапсырмаларға'));
     box.append(back);
   }
   function finish() {
+    clearTimeout(S.idleT); stopSpeech();
     drawPath();
     say(L('Мы прошли весь путь! Спасибо, друг!', 'Біз бүкіл жолды өттік! Рақмет, досым!'), { picture: '🏠✨' });
+    S.prompt = null; clearTimeout(S.idleT);
     const box = $('.mplay'); box.innerHTML = ''; box.className = 'mplay';
     const back = document.createElement('a'); back.className = 'btn primary huge'; back.id = 'mHome'; back.href = '#child'; back.textContent = '🏠 ' + pick(L('К заданиям', 'Тапсырмаларға'));
     box.append(back);

@@ -1,6 +1,8 @@
 // Панель родителя: согласие, тест → профиль, проверка камеры, назначение задания, уведомления, отчёт.
 import { classInfo, setClass } from './classlink.js';
-import { get, set, update, onChange, uid, resetAll, sweepStale, room, newRoom, joinRoom, syncStatus } from './store.js';
+import { get, set, update, onChange, uid, resetAll, sweepStale, room, newRoom, joinRoom, syncStatus, seenAt } from './store.js';
+// давность по часам этого телефона (часы планшета могут отставать или спешить)
+const age = (key) => Date.now() - seenAt(key);
 import { t, lang, pick, langSwitch, bindLang, QUESTIONS, SCALE } from './i18n.js';
 import { TASKS, THEMES, INTERESTS, computeProfile, ladderFor, figureSVG } from './tasks.js';
 import { alertTone, hasKazakhVoice } from './speech.js';
@@ -12,7 +14,7 @@ const CAMCHECK_TTL = 12 * 3600 * 1000;
 
 export function mountParent(root) {
   const S = { tab: get('profile') ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
-  const camOk = () => { const c = get('camcheck'); return c?.ok && Date.now() - c.ts < CAMCHECK_TTL; };
+  const camOk = () => { const c = get('camcheck'); return c?.ok && age('camcheck') < CAMCHECK_TTL; };
 
   function shell() {
     const unread = (get('notes', []) || []).filter((n) => !n.read && n.type !== 'done').length;
@@ -31,7 +33,7 @@ export function mountParent(root) {
     const live = get('live');
     if (!live) return `<div class="live off">🧒 ${t('live')}: ${t('liveNone')}</div>`;
     // экран ребёнка шлёт «я на связи» каждые 5 с; 30 с тишины — честно пишем «нет связи»
-    if (Date.now() - live.ts > 30000) return `<div class="live off">🧒 ${t('live')}: ${t('offline')}</div>`;
+    if (age('live') > 30000) return `<div class="live off">🧒 ${t('live')}: ${t('offline')}</div>`;
     const parts = [safe('st_' + live.phase)];
     if (TASKS[live.taskId]) parts.push(pick(TASKS[live.taskId].name));
     if (['task', 'help'].includes(live.phase) && live.format) parts.push(safe('fmt_' + live.format) + (live.phase === 'task' && live.levels ? ` · ${live.level + 1}/${live.levels}` + (live.attempt ? ` · ${t('attempt')} ${live.attempt + 1}` : '') : ''));
@@ -67,7 +69,7 @@ export function mountParent(root) {
   // ---------- профиль ----------
   function profileSection() {
     const consent = get('consent');
-    if (!consent || consent.demo) return `<section class="card"><h2>${t('consentTitle')}</h2>
+    if (!consent) return `<section class="card"><h2>${t('consentTitle')}</h2>
       <label class="field">${t('consentNick')}<input id="nick" maxlength="20" placeholder="Айко / Зайчик"></label>
       <label class="check"><input type="checkbox" id="agree"> <span>${t('consentCheck')}</span></label>
       <p class="muted small">🔒 ${t('privacyLine')}</p>
@@ -88,6 +90,7 @@ export function mountParent(root) {
       ? { f: '6-сұрақ және 1–2 сұрақтар бойынша', s: '1 және 2-сұрақтар бойынша', q: '4-сұрақ бойынша', w: '5-сұрақ бойынша', p: '3-сұрақ бойынша' }
       : { f: 'по вопросу 6 и вопросам 1–2', s: 'по вопросам 1 и 2', q: 'по вопросу 4', w: 'по вопросу 5', p: 'по вопросу 3' };
     return `<section class="card"><h2>${t('profileTitle')}${consent.nick ? ' · ' + esc(consent.nick) : ''}</h2>
+      ${consent.demo ? `<div class="hint demo-note">🎬 ${lang() === 'kk' ? 'Бұл демо-режим: дайын профиль «Айко».' : 'Это демо-режим: готовый профиль «Айко».'} <button class="btn outline" id="realStart">${lang() === 'kk' ? 'Шынымен бастау' : 'Начать по-настоящему'}</button></div>` : ''}
       ${p.skipped ? `<div class="hint">💡 ${t('skipNote')}</div>` : ''}
       <p class="muted">${t('helps')}:</p>
       <dl class="prof">
@@ -312,6 +315,8 @@ export function mountParent(root) {
     $('openChild').onclick = () => window.open(location.pathname + '#child', 'qadam-child');
     // профиль
     if ($('agree')) $('agree').onchange = (e) => { $('consentBtn').disabled = !e.target.checked; };
+    // выход из демо: стираем демо-данные и показываем настоящее согласие
+    if ($('realStart')) $('realStart').onclick = () => { ['log', 'stars', 'notes', 'meet', 'task', 'live'].forEach((k) => set(k, null)); if (get('profile')?.demo) set('profile', null); set('consent', null); };
     if ($('consentBtn')) $('consentBtn').onclick = () => {
       // после демо начинаем с чистого листа: демо-результаты не попадают в настоящий отчёт
       if (get('consent')?.demo) { ['log', 'stars', 'notes', 'meet', 'task', 'live'].forEach((k) => set(k, null)); if (get('profile')?.demo) set('profile', null); }
@@ -359,7 +364,7 @@ export function mountParent(root) {
   let sigLive = '', sigData = '';
   setInterval(() => {
     checkNewNotes();
-    const l = get('live'); const nowLive = JSON.stringify([l?.phase, l?.issue, l?.level, l?.attempt, l?.resting, l?.hidden, get('ack'), l && Date.now() - l.ts > 30000]);
+    const l = get('live'); const nowLive = JSON.stringify([l?.phase, l?.issue, l?.level, l?.attempt, l?.resting, l?.hidden, get('ack'), l && age('live') > 30000]);
     if (nowLive !== sigLive) { sigLive = nowLive; refreshLive(); }
     // фоновая вкладка могла пропустить изменения — перерисовываем разделы, если данные поменялись
     const lg = get('log', []) || [];

@@ -10,7 +10,11 @@ export function get(key, fallback = null) {
     return v == null ? fallback : JSON.parse(v);
   } catch { return fallback; }
 }
-export function set(key, value, { remote = false, ts = Date.now() } = {}) {
+// Когда значение появилось по часам ЭТОГО устройства — чтобы не сравнивать часы планшета и телефона.
+const seenMap = () => { try { return JSON.parse(localStorage.getItem(PREFIX + '_seen')) || {}; } catch { return {}; } };
+export const seenAt = (key) => seenMap()[key] || 0;
+export function set(key, value, { remote = false, ts = Date.now(), at = Date.now() } = {}) {
+  { const s = seenMap(); s[key] = at; localStorage.setItem(PREFIX + '_seen', JSON.stringify(s)); }
   if (value === undefined || value === null) localStorage.removeItem(PREFIX + key);
   else localStorage.setItem(PREFIX + key, JSON.stringify(value));
   stamp(key, ts);
@@ -32,11 +36,11 @@ export const syncStatus = () => syncState;
 // Ключи, которые не удалось отправить (не было сети): при переподключении отправим их, а не возьмём с сервера.
 const dirty = () => { try { return new Set(JSON.parse(localStorage.getItem(PREFIX + '_dirty')) || []); } catch { return new Set(); } };
 function markDirty(key, on) { const d = dirty(); if (on) d.add(key); else d.delete(key); localStorage.setItem(PREFIX + '_dirty', JSON.stringify([...d])); }
-// Демо («Попробовать сразу») никуда не отправляется, чтобы не смешаться с настоящими данными семьи.
-const isDemo = () => !!get('consent')?.demo;
+// Демо тоже синхронизируется (показ «планшет + телефон»), но при подключении к комнате сначала берутся данные комнаты,
+// поэтому демо не затирает настоящий профиль семьи.
 function push(key, value, ts, fresh = false) {
   const r = room();
-  if (!r || !SYNC_KEYS.includes(key) || isDemo()) return;
+  if (!r || !SYNC_KEYS.includes(key)) return;
   markDirty(key, true);
   // fresh = новое изменение. Сервер ставит своё время и возвращает его — дальше сравниваем по часам сервера.
   fetch('api/sync/' + r, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value, ts, from: DEVICE, fresh }), keepalive: true })
@@ -76,17 +80,18 @@ export function connectRoom() {
   es.onerror = () => setSync('connecting');
   es.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
+    const at = Date.now() - Math.max(0, (Number(m.now) || m.ts) - m.ts);    // давность по часам сервера
     if (!SYNC_KEYS.includes(m.key) || m.from === DEVICE) return;
     if (joining) {
       seen.add(m.key);
       if (!dirty().has(m.key)) {
         const mine = get(m.key);
-        set(m.key, MERGE_KEYS.includes(m.key) ? mergeById(m.key, mine, m.value) : m.value, { remote: true, ts: m.ts });
+        set(m.key, MERGE_KEYS.includes(m.key) ? mergeById(m.key, mine, m.value) : m.value, { remote: true, ts: m.ts, at });
         return;
       }
     }
     if ((stamps()[m.key] || 0) >= m.ts) return;          // у нас уже новее
-    set(m.key, m.value, { remote: true, ts: m.ts });
+    set(m.key, m.value, { remote: true, ts: m.ts, at });
   };
 }
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

@@ -69,13 +69,15 @@ export function mountChild(root) {
   // ребёнок сам выбрал тему (только с согласия родителя и с лимитом короткой сессии)
   // на уроке у учителя лимит и звёзды считаются для каждого ученика отдельно
   const pupil = () => get('class')?.nick || null;
+  // в демо лимита нет: на показе можно пройти сколько угодно заданий
+  const limitReached = () => !get('consent')?.demo && recentSelf() >= SESSION_LIMIT;
   const recentSelf = () => (get('log', []) || []).filter((r) => r.source === 'child' && (!pupil() || r.nick === pupil()) && Date.now() - (r.startedAt || 0) < SESSION_WINDOW).length;
   // сколько заданий ребёнок (или этот ученик на уроке) сделал сегодня — после 3 открывается игра-награда
   const doneTodayCount = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return (get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= d.getTime() && (!pupil() || r.nick === pupil())).length; };
   const airBtn = () => doneTodayCount() >= 3 ? `<a class="btn primary huge air-go" href="games/air-strings.html">🎻 ${t('airGo')}</a>` : '';
   const starsNow = () => pupil() ? Math.max((get('pupilStars') || {})[pupil()] || 0, (get('log', []) || []).filter((r) => r.nick === pupil() && ['done', 'done_help'].includes(r.result)).length) : get('stars', 0);
   function chooseTask(id, src = 'child') {
-    if (src === 'child' && recentSelf() >= SESSION_LIMIT) { render(); return; }   // задания учителя не съедают лимит
+    if (src === 'child' && limitReached()) { render(); return; }   // задания учителя не съедают лимит
     set('task', { id: uid(), taskId: id, assignedAt: Date.now(), status: 'assigned', source: src });
     if (S.phase === 'ready') startTask();
   }
@@ -149,6 +151,8 @@ export function mountChild(root) {
     S.ladder = ladderFor(profile().format, settings().sound === 'off');
     S.level = 0; S.attempt = 0; S.elapsed = 0; S.halfSaid = false;
     if (S.resumeHelp) { S.phase = 'help'; S.helpReason = rec().helpReason || 'ladder'; present(); return; }
+    // камера на планшете заработала и ребёнок в кадре — у родителя проверка камеры считается пройденной
+    if (!get('camcheck')?.ok) set('camcheck', { ok: true, ts: Date.now(), by: 'child' });
     setPhase('task');
     present();
   }
@@ -312,7 +316,7 @@ export function mountChild(root) {
     switch (S.phase) {
       case 'idle':
         if (!get('consent') && !get('lesson')) { full = `<div class="center">${mascotSVG('lumik idle-lumik')}<h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
-        if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>${airBtn()}</div>${topicsHTML().split('<div class="theme meetentry">')[0]}`; break; }
+        if (limitReached()) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>${airBtn()}</div>${topicsHTML().split('<div class="theme meetentry">')[0]}`; break; }
         full = `<div class="center hello">${mascotSVG('lumik idle-lumik')}<div>${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div></div>${topicsHTML()}`; break;
       case 'ready':
         full = `<div class="center"><h1>${t('newTask')}</h1>

@@ -37,7 +37,7 @@ const room = (code) => {
 setInterval(() => {                       // удаляем комнаты без активности 24 часа
   for (const [code, r] of rooms) if (!r.clients.size && Date.now() - r.seen > 24 * 3600e3) rooms.delete(code);
 }, 3600e3).unref();
-const send = (res, msg) => res.write('data: ' + JSON.stringify(msg) + '\n\n');
+const send = (res, msg) => res.write('data: ' + JSON.stringify({ ...msg, now: Date.now() }) + '\n\n');   // now — чтобы считать «давность» без часов устройств
 
 // Проверка значений: пропускаем только известные статусы и идентификаторы, чтобы чужие данные не сломали панели.
 const ID = /^[a-zA-Z_]{1,20}$/, WORD = /^[a-zA-Z_:]{0,30}$/;

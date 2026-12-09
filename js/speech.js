@@ -35,7 +35,7 @@ function playKk(text, { quiet = false, slow = false } = {}) {
 /** map = {ru, kk}. Возвращает Promise, который завершается по окончании речи. */
 export async function speak(map, lang, { quiet = false, slow = false } = {}) {
   const level = settings().sound;
-  if (level === 'off') return;
+  if (level === 'off' || document.hidden) return;        // свёрнутая или фоновая вкладка молчит
   if (lang === 'kk') { const p = playKk(map.kk, { quiet, slow }); if (p && await p) return; }   // записанный казахский голос; если файл не сыграл — синтез
   if (!('speechSynthesis' in self)) return Promise.resolve();
   let l = lang, text = map[lang];
@@ -55,6 +55,9 @@ export async function speak(map, lang, { quiet = false, slow = false } = {}) {
   });
 }
 export const stopSpeech = () => { try { speechSynthesis.cancel(); } catch {} try { audio?.pause(); } catch {} };
+// ушли с вкладки (например, в «Воздушные струны») — сразу замолкаем
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopSpeech(); });
+addEventListener('pagehide', () => stopSpeech());
 
 let ctx;
 /** Мягкий короткий звук успеха. В тихом режиме — не звучит. */
