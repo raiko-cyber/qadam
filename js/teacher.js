@@ -4,6 +4,7 @@ import { get, set } from './store.js';
 import { lang, langSwitch, bindLang, pick, t } from './i18n.js';
 import { TASKS } from './tasks.js';
 import { setClass } from './classlink.js';
+const newKey = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 const L = {
   ru: { title: 'Панель учителя', create: 'Создать класс', className: 'Название класса (например, «Группа 1»)', code: 'Код класса',
@@ -39,19 +40,20 @@ const BOM = String.fromCharCode(0xFEFF);
 
 export function mountTeacher(root) {
   const S = { results: get('teacherResults', []) || [], period: 'today', updatedAt: 0, lessonNick: '' };
+  if (get('teacher') && !get('teacher').key) set('teacher', { ...get('teacher'), key: newKey() });   // старые классы без ключа
   const cls = () => get('teacher');
   const pushMeta = (c = cls()) => c && fetch('api/class/' + c.code + '/meta', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ts: c.ts, name: c.name, students: c.students, tasks: c.tasks, marks: c.marks }) }).catch(() => {});
+    body: JSON.stringify({ key: c.key, ts: c.ts, name: c.name, students: c.students, tasks: c.tasks, marks: c.marks }) }).catch(() => {});
   const saveCls = (patch) => { const c = { ...cls(), ...patch, ts: Date.now() }; set('teacher', c); pushMeta(c); };
 
   async function pull() {
     const c = cls(); if (!c) return;
     try {
-      const d = await fetch('api/class/' + c.code, { cache: 'no-store' }).then((r) => r.json());
+      const d = await fetch('api/class/' + c.code + '?key=' + encodeURIComponent(c.key || ''), { cache: 'no-store' }).then((r) => r.json());
       const byId = new Map(S.results.map((r) => [r.id, r]));
       d.results.forEach((r) => byId.set(r.id, r));
       // сервер мог перезапуститься (бесплатный тариф засыпает) — возвращаем ему нашу копию
-      if (d.results.length < byId.size) fetch('api/class/' + c.code + '/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ results: [...byId.values()] }) }).catch(() => {});
+      if (d.results.length < byId.size) fetch('api/class/' + c.code + '/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: c.key, results: [...byId.values()] }) }).catch(() => {});
       if (!d.meta || (d.meta.ts || 0) < (c.ts || 0)) pushMeta(c);
       S.results = [...byId.values()];
       set('teacherResults', S.results.slice(-5000));
@@ -105,7 +107,7 @@ export function mountTeacher(root) {
       bindLang(root);
       root.querySelector('#create').onclick = () => {
         const code = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => ALPH[x % ALPH.length]).join('');
-        set('teacher', { code, name: root.querySelector('#cname').value.trim(), students: [], tasks: [], marks: {}, ts: Date.now() });
+        set('teacher', { code, key: newKey(), name: root.querySelector('#cname').value.trim(), students: [], tasks: [], marks: {}, ts: Date.now() });
         pushMeta(); render();
       };
       return;
@@ -165,7 +167,7 @@ export function mountTeacher(root) {
       set('lesson', { nick: S.lessonNick, ts: Date.now(), by: 'teacher' });
       open('#child', 'qadam-child');
     };
-    $('#leave').onclick = () => { if (confirm(tt('leaveQ'))) { set('teacher', null); set('teacherResults', null); S.results = []; render(); } };
+    $('#leave').onclick = () => { if (confirm(tt('leaveQ'))) { set('teacher', null); set('teacherResults', null); set('lesson', null); setClass(''); S.results = []; render(); } };
   }
 
   render(); pull();

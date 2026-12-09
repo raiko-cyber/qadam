@@ -84,6 +84,17 @@
 <script>
 // Қадам: детская версия «Воздушных струн» (автор игры — raiko-cyber). Звук тише, игра длится 2 минуты и мягко заканчивается.
 var QADAM_SET = (function () { try { return JSON.parse(localStorage.getItem('qadam.settings')) || {}; } catch (e) { return {}; } })();
+var QADAM_KK = (function () { try { return JSON.parse(localStorage.getItem('qadam.lang')) === 'kk'; } catch (e) { return false; } })();
+// Игра-награда: 1 игра (2 минуты) за каждые 3 задания, сделанных сегодня. Прямая ссылка или перезагрузка не дают лишнего времени.
+var QADAM_DAY = new Date().toDateString();
+var QADAM_GATE = (function () {
+  function j(k, d) { try { return JSON.parse(localStorage.getItem('qadam.' + k)) || d; } catch (e) { return d; } }
+  var nick = (j('class', null) || {}).nick || null, from = new Date(); from.setHours(0, 0, 0, 0);
+  var done = (j('log', []) || []).filter(function (r) { return (r.result === 'done' || r.result === 'done_help') && (r.endedAt || 0) >= from.getTime() && (!nick || r.nick === nick); }).length;
+  var used = j('airPlayed', {}); var key = QADAM_DAY + '|' + (nick || '');
+  var u = used[key] || { n: 0, ms: 0 };
+  return { allowed: Math.floor(done / 3), used: u, key: key, left: Math.max(0, 3 - done % 3) };
+})();
 var QADAM_VOLUME = QADAM_SET.sound === 'off' ? 0 : QADAM_SET.sound === 'low' ? 0.2 : 0.35;
 </script>
 <style>
@@ -195,7 +206,7 @@ function initAudio() {
   ac = new (window.AudioContext || window.webkitAudioContext)();
   const comp = ac.createDynamicsCompressor();
   comp.threshold.value = -14; comp.ratio.value = 4;
-  master = ac.createGain(); master.gain.value = QADAM_VOLUME;   // Қадам: тише по умолчанию, уважаем настройку звука
+  master = ac.createGain(); master.gain.value = QADAM_VOLUME; window.__qac = ac;   // Қадам: тише по умолчанию, уважаем настройку звука
   master.connect(comp); comp.connect(ac.destination);
   const conv = ac.createConvolver(); conv.buffer = makeImpulse(3.0, 2.4);
   revSend = ac.createGain(); revSend.gain.value = 0.5;
@@ -352,7 +363,7 @@ function setLocked(v, now, at) {
 function updateLockBtn() {
   const b = document.getElementById('lockBtn');
   if (!b) return;
-  b.textContent = countdown ? '⏳ …' : locked ? '✏️ Добавлять струны' : '🔒 Закрепить струны';
+  b.textContent = countdown ? '⏳ …' : locked ? (QADAM_KK ? '✏️ Ішек қосу' : '✏️ Добавлять струны') : (QADAM_KK ? '🔒 Ішектерді бекіту' : '🔒 Закрепить струны');
   b.classList.toggle('on', locked);
 }
 function handState(k) {
@@ -847,16 +858,16 @@ function updateSongbar() {
   t.appendChild(c);
   songbarEl.querySelector('#sbProg i').style.width = (100 * Math.min(i, n) / n) + '%';
   const d = document.getElementById('sbDemo');
-  d.textContent = demo ? '■ Стоп' : '▶ Послушать';
+  d.textContent = demo ? (QADAM_KK ? '■ Тоқта' : '■ Стоп') : (QADAM_KK ? '▶ Тыңдау' : '▶ Послушать');
   d.classList.toggle('on', !!demo);
   const r = document.getElementById('sbRhythm');
   r.classList.toggle('on', rhythmOn);
-  r.textContent = rhythmOn ? '⏱ Ритм: вкл' : '⏱ Ритм';
+  r.textContent = rhythmOn ? (QADAM_KK ? '⏱ Ырғақ: қосулы' : '⏱ Ритм: вкл') : (QADAM_KK ? '⏱ Ырғақ' : '⏱ Ритм');
   document.getElementById('sbHint').textContent = demo
     ? 'Слушай и смотри, какие струны загораются. Длинная таблетка — нота дольше'
     : rhythmOn
       ? 'Играй, когда таблетка заполнится и щёлкнет. Длинная таблетка — жди дольше'
-      : 'Проведи пальцем по светящейся струне — в воздухе или по экрану';
+      : (QADAM_KK ? 'Жарқыраған ішекті саусақпен сипа — ауада немесе экранда' : 'Проведи пальцем по светящейся струне — в воздухе или по экрану');
 }
 
 function toggleDemo() {
@@ -1270,7 +1281,7 @@ document.getElementById('go').onclick = async () => {
     video.srcObject = stream;
     await video.play();
     vw = video.videoWidth || 1280; vh = video.videoHeight || 720;
-    statusEl.textContent = 'Загружаю распознавание рук… (в первый раз 5–20 секунд)';
+    statusEl.textContent = QADAM_KK ? 'Қолды тану жүктелуде… (алғаш рет 5–20 секунд)' : 'Загружаю распознавание рук… (в первый раз 5–20 секунд)';
     const fileset = await FilesetResolver.forVisionTasks(WASM);
     const opts = delegate => ({
       baseOptions: { modelAssetPath: MODEL, delegate },
@@ -1302,24 +1313,57 @@ document.getElementById('go').onclick = async () => {
   var kk = (function () { try { return JSON.parse(localStorage.getItem('qadam.lang')) === 'kk'; } catch (e) { return false; } })();
   if ((QADAM_SET.look || 'calm') === 'calm') document.body.classList.add('qcalm');
   if (kk) {
+    document.documentElement.lang = 'kk'; document.title = 'Ауа ішектері · Қадам';
+    var KK = {
+      '#start h1': 'Ауа ішектері',
+      '#start p:nth-of-type(1)': 'Жарқыраған ішектерді саусақпен тартып, ауада ойна. Камера мен дыбыс керек.',
+      '#start p:nth-of-type(2)': '🎵 Ішінде әндер бар: «Туған күнің құтты болсын», жаңа жылдық және балалар әндері. Керек ішек өзі жанады.',
+      '#start p.phone': '📱 Телефонды тік қойып, бір нәрсеге сүйеп қой — екі қолың да кадрда болсын.',
+      '#go': 'Камера мен дыбысты қосу', '#touchgo': '👆 Экранда саусақпен ойнау (камерасыз)',
+      '#songsBtn': '🎵 Әндер', '#undo': 'Болдырмау', '#clear': 'Тазалау', '#help': 'Кеңес',
+      '#sbHint': 'Жарқыраған ішекті саусақпен сипа — ауада немесе экранда',
+      '#sbDemo': '▶ Тыңдау', '#sbRestart': '↺ Басынан', '#sbLib': '🎵 Әндер',
+      '#lib h2': '🎵 Әндер', '#libFree': 'Еркін ойын: өз ішектеріңді тарт',
+      '#qBack': '🏠 Лумик'
+    };
+    Object.keys(KK).forEach(function (s) { var el = document.querySelector(s); if (el) el.textContent = KK[s]; });
+    var sub = document.querySelector('#lib .lib-sub'); if (sub) sub.textContent = 'Әнді таңда. Керек ішек жанып, нотаны көрсетеді: оны саусақпен сипа, ән әрі қарай жалғасады. Алдымен әуенді есту үшін «Тыңдау» бас.';
+    var hud = document.getElementById('hud');
+    if (hud) hud.innerHTML = '<b>Қалай ойнау керек</b><br>🤏 Екі қолдың бас және сұқ саусағын түйістіріп, қолдарыңды аш — ішек тартылады<br>☝️ Сұқ саусақпен ішекті сипа — ол дыбыстайды<br>✊ Жұдырық түй — ішектер бекітіледі<br>Ұзын ішек жуандау, қысқасы жіңішке дыбыстайды.';
     document.getElementById('qEndT').textContent = 'Ішектер демалады';
     document.getElementById('qEndS').textContent = 'Жарайсың! Лумикке қайтатын уақыт.';
     document.getElementById('qEndBtn').textContent = '🏠 Қайту';
   }
   var credit = document.createElement('div'); credit.className = 'qcredit'; credit.textContent = kk ? 'Ойын авторы: raiko-cyber' : 'Автор игры: raiko-cyber';
   document.getElementById('start').appendChild(credit);
-  var LIMIT = 120000, started = false;
+  var LIMIT = 120000, started = false, endT = null;
+  var G = QADAM_GATE, played = G.used.ms || 0;
+  function save(ms, n) { try { var all = JSON.parse(localStorage.getItem('qadam.airPlayed')) || {}; Object.keys(all).forEach(function (k) { if (k.indexOf(QADAM_DAY) !== 0) delete all[k]; }); all[G.key] = { n: n, ms: ms }; localStorage.setItem('qadam.airPlayed', JSON.stringify(all)); } catch (e) {} }
+  function end(locked) {
+    var e = document.getElementById('qEnd'); e.classList.add('on');
+    if (locked) {
+      document.getElementById('qEndT').textContent = kk ? 'Әзірге жабық' : 'Пока закрыто';
+      document.getElementById('qEndS').textContent = kk ? ('Тағы ' + G.left + ' тапсырма орында — сосын ойнайсың.') : ('Сделай ещё ' + G.left + ' — и струны откроются.');
+    }
+    requestAnimationFrame(function () { e.classList.add('show'); });
+    try { window.__qac && window.__qac.suspend(); } catch (x) {}
+    var v = document.getElementById('cam'); var s = v && v.srcObject; if (s) s.getTracks().forEach(function (t) { t.stop(); });
+    var cv = document.getElementById('cv'); if (cv) cv.style.visibility = 'hidden';
+  }
+  // Одна игра = 2 минуты. Игр сегодня — по одной за каждые 3 задания. Перезагрузка посреди игры продолжает ту же игру.
+  var n = G.used.n || 0, budget = 0, resume = played < n * LIMIT;
+  if (resume) budget = n * LIMIT - played;
+  else if (n < G.allowed) budget = LIMIT;
+  else { end(true); return; }
   function start() {
     if (started) return; started = true;
-    setTimeout(function () {
-      var e = document.getElementById('qEnd'); e.classList.add('on');
-      requestAnimationFrame(function () { e.classList.add('show'); });
-      try { (window.ac || null) && window.ac.suspend && window.ac.suspend(); } catch (x) {}
-      var v = document.getElementById('cam'); var s = v && v.srcObject; if (s) s.getTracks().forEach(function (t) { t.stop(); });
-    }, LIMIT);
+    if (!resume) { n++; played = (n - 1) * LIMIT; }
+    save(played, n);
+    var t0 = Date.now();
+    var tick = setInterval(function () { save(played + (Date.now() - t0), n); }, 3000);
+    endT = setTimeout(function () { clearInterval(tick); save(n * LIMIT, n); end(false); }, budget);
   }
-  document.getElementById('go').addEventListener('click', start);
-  document.getElementById('touchgo').addEventListener('click', start);
+  var watch = setInterval(function () { var b = document.getElementById('btns'); if (b && getComputedStyle(b).display !== 'none') { clearInterval(watch); start(); } }, 400);
 })();
 </script>
 </body>

@@ -54,6 +54,8 @@ function route() {
   else home();
 }
 onChange((k) => { if ((k === 'lang' || k === '*') && (!mounted || mounted === 'home')) home(); });
+// игра, алфавит и учитель перерисовываются при смене языка (прогресс сохранён)
+onChange((k) => { if (k === 'lang' && ['meet', 'abc', 'teacher'].includes(mounted)) location.reload(); });
 onChange((k) => { if (['settings', 'profile', '*'].includes(k)) applySettings(); });
 applySettings();
 connectRoom();

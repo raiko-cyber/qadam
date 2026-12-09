@@ -25,18 +25,18 @@ function playKk(text, { quiet = false, slow = false } = {}) {
   audio.playbackRate = slow ? 0.8 : 1;
   const a = audio;
   return new Promise((res) => {
-    const done = () => res();
-    a.onended = a.onerror = done;
-    a.play().catch(done);
-    setTimeout(done, 9000);
+    let fin = false; const done = (ok) => { if (!fin) { fin = true; res(ok); } };
+    a.onended = () => done(true); a.onerror = () => done(false);
+    a.play().catch((e) => done(e?.name === 'NotAllowedError'));   // без нажатия звук не играет — это не ошибка файла
+    setTimeout(() => done(true), 9000);
   });
 }
 
 /** map = {ru, kk}. Возвращает Promise, который завершается по окончании речи. */
-export function speak(map, lang, { quiet = false, slow = false } = {}) {
+export async function speak(map, lang, { quiet = false, slow = false } = {}) {
   const level = settings().sound;
-  if (level === 'off') return Promise.resolve();
-  if (lang === 'kk') { const p = playKk(map.kk, { quiet, slow }); if (p) return p; }   // записанный казахский голос
+  if (level === 'off') return;
+  if (lang === 'kk') { const p = playKk(map.kk, { quiet, slow }); if (p && await p) return; }   // записанный казахский голос; если файл не сыграл — синтез
   if (!('speechSynthesis' in self)) return Promise.resolve();
   let l = lang, text = map[lang];
   if (lang === 'kk' && !voiceFor('kk')) { l = 'ru'; text = map.ru; }

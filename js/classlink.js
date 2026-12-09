@@ -7,7 +7,7 @@ export const classInfo = () => get('class');           // { code, nick }
 export function setClass(code, nick) {
   code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   nick = String(nick || '').trim().slice(0, 30);
-  if (!code) { set('class', null); return true; }
+  if (!code) { set('class', null); set('classTasks', null); set('classSent', null); return true; }
   if (!/^[A-Z2-9]{6}$/.test(code) || !nick) return false;
   set('class', { code, nick });
   set('classTasks', null);
@@ -21,7 +21,7 @@ export async function flush() {
   busy = true;
   try {
     const sent = new Set(get('classSent', []) || []);
-    const todo = (get('log', []) || []).filter((r) => FINAL.includes(r.result) && !sent.has(r.id + r.result) && (r.nick || c.nick) && (!r.classCode || r.classCode === c.code));
+    const todo = (get('log', []) || []).filter((r) => FINAL.includes(r.result) && !sent.has(r.id + r.result) && r.classCode === c.code);      // только то, что сделано в этом классе (не дома и не в демо)
     for (const r of todo) {
       const ok = await fetch('api/class/' + c.code + '/result', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...r, nick: r.nick || c.nick }) }).then((x) => x.ok).catch(() => false);

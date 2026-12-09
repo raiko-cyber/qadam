@@ -67,7 +67,7 @@ export function mountParent(root) {
   // ---------- профиль ----------
   function profileSection() {
     const consent = get('consent');
-    if (!consent) return `<section class="card"><h2>${t('consentTitle')}</h2>
+    if (!consent || consent.demo) return `<section class="card"><h2>${t('consentTitle')}</h2>
       <label class="field">${t('consentNick')}<input id="nick" maxlength="20" placeholder="Айко / Зайчик"></label>
       <label class="check"><input type="checkbox" id="agree"> <span>${t('consentCheck')}</span></label>
       <p class="muted small">🔒 ${t('privacyLine')}</p>
@@ -91,8 +91,8 @@ export function mountParent(root) {
       ${p.skipped ? `<div class="hint">💡 ${t('skipNote')}</div>` : ''}
       <p class="muted">${t('helps')}:</p>
       <dl class="prof">
-        <dt>${t('pFormat')}</dt><dd><b>${t('fmt_' + p.format)}</b><small>${why.f}</small></dd>
-        <dt>${t('pSteps')}</dt><dd><b>${t('steps' + p.steps)}</b><small>${why.s}</small></dd>
+        <dt>${t('pFormat')}</dt><dd><b>${safe('fmt_' + p.format)}</b><small>${why.f}</small></dd>
+        <dt>${t('pSteps')}</dt><dd><b>${safe('steps' + p.steps)}</b><small>${why.s}</small></dd>
         <dt>${t('pQuiet')}</dt><dd><b>${p.quiet ? t('yes') : t('no')}</b><small>${why.q}</small></dd>
         <dt>${t('pWarn')}</dt><dd><b>${p.warnChanges ? t('yes') : t('no')}</b><small>${why.w}</small></dd>
         <dt>${t('pPraise')}</dt><dd><b>${p.calmPraise ? t('praiseCalm') : t('praiseWarm')}</b><small>${why.p}</small></dd>
@@ -259,7 +259,7 @@ export function mountParent(root) {
         <div><b>${best ? safe('fmt_' + best[0]) : '—'}</b><span>${t('helps')}${best ? '' : '<br>' + t('fewData')}</span></div></div>
       ${log.length ? `<table class="rep"><thead><tr><th>${lang() === 'kk' ? 'Уақыты' : 'Время'}</th><th>${t('tabTask')}</th><th>${lang() === 'kk' ? 'Нәтиже' : 'Результат'}</th><th>${t('worked')}</th><th>${t('tries')}</th></tr></thead><tbody>
         ${log.map((r) => `<tr class="r-${esc(r.result)}"><td>${fmtTime(r.startedAt || r.assignedAt)}</td><td>${TASKS[r.taskId] ? TASKS[r.taskId].icon + ' ' + pick(TASKS[r.taskId].name) : ''}${r.source === 'child' ? ` <small class="muted">(${lang() === 'kk' ? 'өзі таңдады' : 'выбрал сам'})</small>` : ''}</td>
-          <td>${label(r)}${r.rests ? ` <small class="muted">· 🫧 ${t('rRest')} ×${r.rests}</small>` : ''}</td><td>${r.format ? safe('fmt_' + r.format) : '—'}</td><td>${(Array.isArray(r.formatsTried) ? r.formatsTried : []).map((f) => safe('fmt_' + f)).join(' → ') || '—'}</td></tr>`).join('')}</tbody></table>`
+          <td>${label(r)}${Number(r.rests) > 0 ? ` <small class="muted">· 🫧 ${t('rRest')} ×${Number(r.rests) | 0}</small>` : ''}</td><td>${r.format ? safe('fmt_' + r.format) : '—'}</td><td>${(Array.isArray(r.formatsTried) ? r.formatsTried : []).map((f) => safe('fmt_' + f)).join(' → ') || '—'}</td></tr>`).join('')}</tbody></table>`
         : `<p class="muted">${t('reportEmpty')}</p>`}
       <p class="disclaimer">ℹ️ ${t('disclaimer')}</p>
       <button class="btn outline danger" id="clearAll">🗑 ${t('clearDemo')}</button></section>`;
@@ -312,7 +312,11 @@ export function mountParent(root) {
     $('openChild').onclick = () => window.open(location.pathname + '#child', 'qadam-child');
     // профиль
     if ($('agree')) $('agree').onchange = (e) => { $('consentBtn').disabled = !e.target.checked; };
-    if ($('consentBtn')) $('consentBtn').onclick = () => { set('consent', { nick: $('nick').value.trim().slice(0, 20), ts: Date.now() }); };
+    if ($('consentBtn')) $('consentBtn').onclick = () => {
+      // после демо начинаем с чистого листа: демо-результаты не попадают в настоящий отчёт
+      if (get('consent')?.demo) { ['log', 'stars', 'notes', 'meet', 'task', 'live'].forEach((k) => set(k, null)); if (get('profile')?.demo) set('profile', null); }
+      set('consent', { nick: $('nick').value.trim().slice(0, 20), ts: Date.now() });
+    };
     root.querySelectorAll('.q input').forEach((inp) => inp.onchange = () => {
       const q = QUESTIONS.find((x) => x.id === inp.name);
       S.answers[inp.name] = q.choice ? inp.value : Number(inp.value);

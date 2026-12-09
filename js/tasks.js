@@ -57,7 +57,7 @@ export const INTERESTS = {
   animals: { icon: '🐱', ru: 'Животные', kk: 'Жануарлар' },
   cars: { icon: '🚗', ru: 'Машины', kk: 'Көліктер' },
   numbers: { icon: '🔢', ru: 'Цифры', kk: 'Сандар' },
-  music: { icon: '🎵', ru: 'Музыка', kk: 'Музыка' },
+  music: { icon: '🎵', ru: 'Музыка', kk: 'Әуен' },
   water: { icon: '💧', ru: 'Вода и пузыри', kk: 'Су мен көпіршік' },
   star: { icon: '⭐', ru: 'Звёздочки', kk: 'Жұлдызшалар' },
 };

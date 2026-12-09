@@ -73,10 +73,10 @@ export function mountChild(root) {
   // сколько заданий ребёнок (или этот ученик на уроке) сделал сегодня — после 3 открывается игра-награда
   const doneTodayCount = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return (get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= d.getTime() && (!pupil() || r.nick === pupil())).length; };
   const airBtn = () => doneTodayCount() >= 3 ? `<a class="btn primary huge air-go" href="games/air-strings.html">🎻 ${t('airGo')}</a>` : '';
-  const starsNow = () => pupil() ? (get('log', []) || []).filter((r) => r.nick === pupil() && ['done', 'done_help'].includes(r.result)).length : get('stars', 0);
-  function chooseTask(id) {
-    if (recentSelf() >= SESSION_LIMIT) { render(); return; }
-    set('task', { id: uid(), taskId: id, assignedAt: Date.now(), status: 'assigned', source: 'child' });
+  const starsNow = () => pupil() ? Math.max((get('pupilStars') || {})[pupil()] || 0, (get('log', []) || []).filter((r) => r.nick === pupil() && ['done', 'done_help'].includes(r.result)).length) : get('stars', 0);
+  function chooseTask(id, src = 'child') {
+    if (src === 'child' && recentSelf() >= SESSION_LIMIT) { render(); return; }   // задания учителя не съедают лимит
+    set('task', { id: uid(), taskId: id, assignedAt: Date.now(), status: 'assigned', source: src });
     if (S.phase === 'ready') startTask();
   }
 
@@ -213,6 +213,7 @@ export function mountChild(root) {
     stopSpeech();
     log({ result: withHelp ? 'done_help' : 'done', format: fmt, level: S.level, endedAt: Date.now() });
     update('stars', (s) => (s || 0) + 1, 0);
+    if (pupil()) update('pupilStars', (m) => ({ ...(m || {}), [pupil()]: ((m || {})[pupil()] || 0) + 1 }), {});   // звёзды ученика не пропадают, когда отчёт обрезается
     update('task', (x) => x && { ...x, status: 'done', doneAt: Date.now() });
     notify('done', withHelp ? 'withHelp' : 'self');
     writeLive({ format: fmt });
@@ -278,7 +279,7 @@ export function mountChild(root) {
     const nick = get('class')?.nick;
     const doneToday = new Set((get('log', []) || []).filter((r) => ['done', 'done_help'].includes(r.result) && (r.endedAt || 0) >= day.getTime() && (!nick || r.nick === nick)).map((r) => r.taskId));
     const teacher = ct.length ? `<div class="theme fromteacher"><h3>📌 ${t('fromTeacher')}</h3><div class="topics">
-      ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
+      ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}" data-src="teacher"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
     const left = Math.max(0, 3 - doneTodayCount());
     const air = left ? `<span class="topic meet-go air-go locked"><span>🎻</span>${t('airLocked', { n: left })}</span>` : `<a class="topic meet-go air-go" id="airGo" href="games/air-strings.html"><span>🎻</span>${t('airGo')}</a>`;
     const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span>${t('meetGo')}</a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a>${air}</div>`;
@@ -311,7 +312,7 @@ export function mountChild(root) {
     switch (S.phase) {
       case 'idle':
         if (!get('consent') && !get('lesson')) { full = `<div class="center">${mascotSVG('lumik idle-lumik')}<h1>${t('noConsent')}</h1><p class="muted">${t('noConsentSub')}</p></div>`; break; }
-        if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>${airBtn()}</div>`; break; }
+        if (recentSelf() >= SESSION_LIMIT) { full = `<div class="center"><div class="big-emoji">🌙</div><h1>${t('sessionDone')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div>${airBtn()}</div>${topicsHTML().split('<div class="theme meetentry">')[0]}`; break; }
         full = `<div class="center hello">${mascotSVG('lumik idle-lumik')}<div>${get('class')?.nick ? `<p class="whoami">🙂 ${esc(get('class').nick)}</p>` : ''}<h1>${t('chooseTopic')}</h1><div class="stars">${interestOf(p).icon.repeat(Math.min(stars, 10))}</div></div></div>${topicsHTML()}`; break;
       case 'ready':
         full = `<div class="center"><h1>${t('newTask')}</h1>
@@ -383,7 +384,7 @@ export function mountChild(root) {
     });
     $('b-no') && ($('b-no').onclick = () => { log({ notUnderstood: (rec().notUnderstood || 0) + 1 }); nextLevel(); });
     $('b-help') && ($('b-help').onclick = () => needHelp('button'));
-    root.querySelectorAll('[data-topic]').forEach((b) => b.onclick = () => chooseTask(b.dataset.topic));
+    root.querySelectorAll('[data-topic]').forEach((b) => b.onclick = () => chooseTask(b.dataset.topic, b.dataset.src || 'child'));
   }
 
   onChange((k) => {

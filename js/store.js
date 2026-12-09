@@ -1,4 +1,5 @@
 // Общее хранилище: localStorage + BroadcastChannel (две вкладки на одном устройстве).
+import { MERGE_KEYS, mergeById } from './merge.js';
 const PREFIX = 'qadam.';
 const listeners = new Set();
 const bc = 'BroadcastChannel' in self ? new BroadcastChannel('qadam') : null;
@@ -20,21 +21,34 @@ export function set(key, value, { remote = false, ts = Date.now() } = {}) {
 
 // ---------- синхронизация с другим устройством (телефон родителя) по коду комнаты ----------
 // Передаются только статусы, уведомления и отчёт. Видео с камеры никогда не покидает устройство.
-export const SYNC_KEYS = ['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'lang', 'meet'];
+// Язык не синхронизируется: у родителя и у ребёнка он может быть разным.
+export const SYNC_KEYS = ['task', 'live', 'notes', 'log', 'profile', 'consent', 'settings', 'stars', 'camcheck', 'ack', 'meet'];
 const DEVICE = (() => { let d = localStorage.getItem(PREFIX + '_device'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem(PREFIX + '_device', d); } return d; })();
 const stamps = () => { try { return JSON.parse(localStorage.getItem(PREFIX + '_ts')) || {}; } catch { return {}; } };
 function stamp(key, ts) { const s = stamps(); s[key] = ts; localStorage.setItem(PREFIX + '_ts', JSON.stringify(s)); }
 export const room = () => localStorage.getItem(PREFIX + '_room') || '';
-let es = null, syncState = 'off';
+let es = null, syncState = 'off', joining = false, joinTimer = null, seen = new Set();
 export const syncStatus = () => syncState;
+// Ключи, которые не удалось отправить (не было сети): при переподключении отправим их, а не возьмём с сервера.
+const dirty = () => { try { return new Set(JSON.parse(localStorage.getItem(PREFIX + '_dirty')) || []); } catch { return new Set(); } };
+function markDirty(key, on) { const d = dirty(); if (on) d.add(key); else d.delete(key); localStorage.setItem(PREFIX + '_dirty', JSON.stringify([...d])); }
+// Демо («Попробовать сразу») никуда не отправляется, чтобы не смешаться с настоящими данными семьи.
+const isDemo = () => !!get('consent')?.demo;
 function push(key, value, ts, fresh = false) {
   const r = room();
-  if (!r || !SYNC_KEYS.includes(key)) return;
+  if (!r || !SYNC_KEYS.includes(key) || isDemo()) return;
+  markDirty(key, true);
   // fresh = новое изменение. Сервер ставит своё время и возвращает его — дальше сравниваем по часам сервера.
   fetch('api/sync/' + r, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, value, ts, from: DEVICE, fresh }), keepalive: true })
-    .then((res) => res.ok ? res.json() : null)
-    .then((d) => { if (d?.accepted && (stamps()[key] || 0) === ts) stamp(key, d.ts); })
-    .catch(() => {});
+    .then((res) => { if (!res.ok) { if (res.status < 500) markDirty(key, false); return null; } return res.json(); })
+    .then((d) => {
+      if (!d) return;
+      markDirty(key, false);
+      if (!d.accepted || (stamps()[key] || 0) !== ts) return;
+      if (d.value !== undefined) set(key, d.value, { remote: true, ts: d.ts });   // сервер объединил списки — берём общий
+      else stamp(key, d.ts);
+    })
+    .catch(() => markDirty(key, true));
 }
 function setSync(s) { if (s !== syncState) { syncState = s; emit('_sync'); } }
 export function connectRoom() {
@@ -43,16 +57,34 @@ export function connectRoom() {
   if (!r || !('EventSource' in self)) { setSync('off'); return; }
   setSync('connecting');
   es = new EventSource('api/sync/' + r + '/events');
+  // При подключении сначала берём то, что уже есть в комнате (например, настоящий профиль с телефона родителя),
+  // и только потом отправляем своё: то, чего в комнате нет, неотправленные изменения и объединённые списки.
   es.onopen = () => {
     setSync('on');
-    // отправляем своё состояние: сервер оставит более новое по времени
-    const s = stamps();
-    for (const k of SYNC_KEYS) { const ts = s[k] || (get(k) != null ? 1 : 0); if (ts) push(k, get(k), ts); }
+    joining = true; seen = new Set();
+    clearTimeout(joinTimer);
+    joinTimer = setTimeout(() => {
+      joining = false;
+      const s = stamps(), d = dirty();
+      for (const k of SYNC_KEYS) {
+        const has = get(k) != null;
+        if (d.has(k)) push(k, get(k), Date.now(), true);
+        else if (has && (MERGE_KEYS.includes(k) || !seen.has(k))) push(k, get(k), s[k] || 1);
+      }
+    }, 1200);
   };
   es.onerror = () => setSync('connecting');
   es.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch { return; }
     if (!SYNC_KEYS.includes(m.key) || m.from === DEVICE) return;
+    if (joining) {
+      seen.add(m.key);
+      if (!dirty().has(m.key)) {
+        const mine = get(m.key);
+        set(m.key, MERGE_KEYS.includes(m.key) ? mergeById(m.key, mine, m.value) : m.value, { remote: true, ts: m.ts });
+        return;
+      }
+    }
     if ((stamps()[m.key] || 0) >= m.ts) return;          // у нас уже новее
     set(m.key, m.value, { remote: true, ts: m.ts });
   };
