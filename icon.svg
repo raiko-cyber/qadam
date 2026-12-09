@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#5B9C8B"/><circle cx="32" cy="17" r="7" fill="#fff"/><path d="M32 25v18M32 43l-8 13M32 43l8 13M32 30l-11 6M32 30l10-13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A2461"/><stop offset=".65" stop-color="#4A3A96"/><stop offset="1" stop-color="#7A62C2"/></linearGradient>
+  <radialGradient id="fg" r=".5"><stop offset="0" stop-color="#FFD86B" stop-opacity=".85"/><stop offset="1" stop-color="#FFD86B" stop-opacity="0"/></radialGradient><clipPath id="cl"><rect width="512" height="512" rx="112"/></clipPath></defs>
+<g clip-path="url(#cl)">
+<rect width="512" height="512" fill="url(#sky)"/>
+<path d="M90 81L92.25 87.75L99 90L92.25 92.25L90 99L87.75 92.25L81 90L87.75 87.75Z" fill="#FFF4DC"/><path d="M400 73L401.75 78.25L407 80L401.75 81.75L400 87L398.25 81.75L393 80L398.25 78.25Z" fill="#FFF4DC"/><path d="M430 184L431.5 188.5L436 190L431.5 191.5L430 196L428.5 191.5L424 190L428.5 188.5Z" fill="#FFF4DC"/><path d="M150 195L151.25 198.75L155 200L151.25 201.25L150 205L148.75 201.25L145 200L148.75 198.75Z" fill="#FFF4DC"/><path d="M330 55L331.25 58.75L335 60L331.25 61.25L330 65L328.75 61.25L325 60L328.75 58.75Z" fill="#FFF4DC"/>
+<circle cx="110" cy="300" r="24" fill="url(#fg)"/><circle cx="110" cy="300" r="5.5" fill="#FFF1B8"/><circle cx="410" cy="250" r="24" fill="url(#fg)"/><circle cx="410" cy="250" r="5.5" fill="#FFF1B8"/><circle cx="330" cy="130" r="19.2" fill="url(#fg)"/><circle cx="330" cy="130" r="4.4" fill="#FFF1B8"/><circle cx="220" cy="120" r="14.399999999999999" fill="url(#fg)"/><circle cx="220" cy="120" r="3.3000000000000003" fill="#FFF1B8"/>
+<ellipse cx="256" cy="600" rx="420" ry="190" fill="#3B2F82"/>
+<g fill="#EBCB86"><ellipse cx="120" cy="462" rx="26" ry="11"/><ellipse cx="180" cy="438" rx="22" ry="9" opacity=".9"/><ellipse cx="232" cy="420" rx="18" ry="8" opacity=".8"/></g>
+<g fill="#EBCB86" opacity=".7"><ellipse cx="380" cy="330" rx="10" ry="5"/><ellipse cx="400" cy="312" rx="8" ry="4"/><ellipse cx="416" cy="296" rx="6" ry="3"/></g>
+<svg x="146" y="186" width="220" height="220" viewBox="0 0 200 200">
+  <defs>
+    <radialGradient id="ib" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#F3EDFF"/><stop offset="1" stop-color="#D9CBFA"/></radialGradient>
+    <radialGradient id="ig" r=".5"><stop offset="0" stop-color="#C9B8FF" stop-opacity=".5"/><stop offset="1" stop-color="#C9B8FF" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle class="m-glow" cx="100" cy="112" r="98" fill="url(#ig)"/>
+  <g class="m-body">
+    <g class="m-ear m-ear-l"><circle cx="58" cy="52" r="17" fill="#F1EAFF"/><circle cx="58" cy="52" r="9" fill="#F7B6CE"/></g>
+    <g class="m-ear m-ear-r"><circle cx="142" cy="52" r="17" fill="#F1EAFF"/><circle cx="142" cy="52" r="9" fill="#F7B6CE"/></g>
+    <g class="m-foot m-foot-l"><ellipse cx="74" cy="182" rx="22" ry="11" fill="#D3C3F7"/></g>
+    <g class="m-foot m-foot-r"><ellipse cx="126" cy="182" rx="22" ry="11" fill="#D3C3F7"/></g>
+    <circle cx="100" cy="112" r="74" fill="url(#ib)"/>
+    <g class="m-eyes">
+      <ellipse cx="74" cy="108" rx="15" ry="16" fill="#251E4D"/><ellipse cx="126" cy="108" rx="15" ry="16" fill="#251E4D"/>
+      <circle cx="79" cy="102" r="6" fill="#fff"/><circle cx="131" cy="102" r="6" fill="#fff"/>
+      <circle cx="69" cy="115" r="2.5" fill="#fff" opacity=".85"/><circle cx="121" cy="115" r="2.5" fill="#fff" opacity=".85"/>
+    </g>
+    <ellipse cx="54" cy="128" rx="11" ry="7" fill="#F7A9C6" opacity=".8"/><ellipse cx="146" cy="128" rx="11" ry="7" fill="#F7A9C6" opacity=".8"/>
+    <path class="m-mouth" d="M90 130 Q100 140 110 130" fill="none" stroke="#251E4D" stroke-width="4.5" stroke-linecap="round"/>
+    <g class="m-paw m-paw-l"><ellipse cx="34" cy="146" rx="15" ry="11" fill="#E4D8FD"/></g>
+    <g class="m-paw m-paw-r"><ellipse cx="166" cy="146" rx="15" ry="11" fill="#E4D8FD"/></g>
+  </g></svg>
+</g></svg>

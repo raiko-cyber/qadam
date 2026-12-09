@@ -5,6 +5,7 @@ import { startClassLink } from './classlink.js';
 import { t, langSwitch, bindLang } from './i18n.js';
 import { onChange, connectRoom } from './store.js';
 import { applySettings } from './settings.js';
+import { mascotSVG } from './mascot.js';
 
 const root = document.getElementById('app');
 let mounted = null;
@@ -12,7 +13,12 @@ let mounted = null;
 function home() {
   root.innerHTML = `<div class="home">
     <div class="homehead">${langSwitch()}</div>
-    <div class="brand"><div class="logo-big">Қадам</div><p>${t('tagline')}</p></div>
+    <div class="brand hero">
+      <i class="hstar" style="left:8%;top:18%"></i><i class="hstar" style="left:88%;top:14%"></i><i class="hstar" style="left:90%;top:80%"></i>
+      <i class="hfly" style="left:30%;top:16%"></i><i class="hfly" style="left:52%;top:10%"></i><i class="hfly f2" style="left:74%;top:22%"></i>
+      <div class="hero-row">${mascotSVG('hero-mascot')}<div><div class="logo-big">Қадам</div><div class="slogan">QaDam · ${t('slogan')}</div></div></div>
+    </div>
+    <p class="tagline">${t('tagline')}</p>
     <div class="choices">
       <a class="choice" href="#parent"><span>👩‍👧</span><b>${t('iAmParent')}</b><small>${t('iAmParentSub')}</small></a>
       <a class="choice" href="#teacher"><span>👩‍🏫</span><b>${t('iAmTeacher')}</b><small>${t('iAmTeacherSub')}</small></a>
