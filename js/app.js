@@ -22,6 +22,10 @@ function home() {
     </div>
     <p class="tagline">${t('tagline')}</p>
     <button class="demo-go" id="demoGo"><b>▶ ${t('demoBtn')}</b><small>${t('demoSub')}</small></button>
+    <div class="tests-row" aria-label="${t('testsTitle')}">
+      <a class="test-go" id="parentTestGo" href="#parent"><span>📝</span><b>${t('parentTest')}</b><small>${t('parentTestSub')}</small></a>
+      <a class="test-go" id="childTestGo" href="#meet"><span>🎒</span><b>${t('childTest')}</b><small>${t('childTestSub')}</small></a>
+    </div>
     <div class="choices">
       <a class="choice" href="#parent"><span>👩‍👧</span><b>${t('iAmParent')}</b><small>${t('iAmParentSub')}</small></a>
       <a class="choice" href="#teacher"><span>👩‍🏫</span><b>${t('iAmTeacher')}</b><small>${t('iAmTeacherSub')}</small></a>
@@ -31,6 +35,10 @@ function home() {
     <p class="disclaimer">ℹ️ ${t('disclaimer')}</p></div>`;
   bindLang(root);
   root.querySelector('#demoGo').onclick = startDemo;
+  // «Тест для родителя» открывает сразу вопросы (даже если профиль уже есть)
+  root.querySelector('#parentTestGo').onclick = () => sessionStorage.setItem('qadam.openTest', '1');
+  // игре-тесту нужно согласие: без него ставим псевдоним по умолчанию, родитель сможет поменять
+  root.querySelector('#childTestGo').onclick = () => { if (!get('consent')) set('consent', { nick: 'Айко', ts: Date.now(), demo: true }); };
 }
 
 /** Демо без регистрации: готовый псевдоним и спокойный профиль по умолчанию, сразу экран ребёнка. */

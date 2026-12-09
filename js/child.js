@@ -286,7 +286,7 @@ export function mountChild(root) {
       ${ct.map((id) => `<button class="topic ${doneToday.has(id) ? 'did' : ''}" data-topic="${id}" data-src="teacher"><span>${doneToday.has(id) ? '✓' : TASKS[id].icon}</span>${pick(TASKS[id].name)}</button>`).join('')}</div></div>` : '';
     const left = Math.max(0, 3 - doneTodayCount());
     const air = left ? `<span class="topic meet-go air-go locked"><span>🎻</span>${t('airLocked', { n: left })}</span>` : `<a class="topic meet-go air-go" id="airGo" href="games/air-strings.html"><span>🎻</span>${t('airGo')}</a>`;
-    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span>${t('meetGo')}</a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a>${air}</div>`;
+    const meetCard = `<div class="theme meetentry"><a class="topic meet-go" id="meetGo" href="#meet"><span>🎒</span><span class="tg-t">${t('meetGo')}<small>${t('childTest')}</small></span></a><a class="topic meet-go abc-go" id="abcGo" href="#abc"><span>🔤</span>${t('abcGo')}</a>${air}</div>`;
     return teacher + meetCard + Object.entries(THEMES).map(([th, T]) => `<div class="theme" data-theme="${th}"><h3>${T.icon} ${pick(T)}</h3><div class="topics">
       ${Object.entries(TASKS).filter(([, x]) => x.theme === th).map(([id, x]) => `<button class="topic" data-topic="${id}"><span>${x.icon}</span>${pick(x.name)}</button>`).join('')}
       </div></div>`).join('');

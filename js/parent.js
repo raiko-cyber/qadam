@@ -13,7 +13,8 @@ import { fillMeetCard } from './radar.js';
 const CAMCHECK_TTL = 12 * 3600 * 1000;
 
 export function mountParent(root) {
-  const S = { tab: get('profile') ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
+  const openTest = sessionStorage.getItem('qadam.openTest') === '1'; sessionStorage.removeItem('qadam.openTest');
+  const S = { retake: openTest && !!get('profile'), tab: get('profile') && !openTest ? 'task' : 'profile', answers: {}, cam: null, seenNotes: new Set((get('notes', []) || []).map((n) => n.id)) };
   const camOk = () => { const c = get('camcheck'); return c?.ok && age('camcheck') < CAMCHECK_TTL; };
 
   function shell() {
@@ -90,6 +91,7 @@ export function mountParent(root) {
       ? { f: '6-сұрақ және 1–2 сұрақтар бойынша', s: '1 және 2-сұрақтар бойынша', q: '4-сұрақ бойынша', w: '5-сұрақ бойынша', p: '3-сұрақ бойынша' }
       : { f: 'по вопросу 6 и вопросам 1–2', s: 'по вопросам 1 и 2', q: 'по вопросу 4', w: 'по вопросу 5', p: 'по вопросу 3' };
     return `<section class="card"><h2>${t('profileTitle')}${consent.nick ? ' · ' + esc(consent.nick) : ''}</h2>
+      ${p.skipped ? `<div class="take-test"><div><b>📝 ${t('takeTest')}</b><small>${t('takeTestSub')}</small></div><button class="btn primary" id="takeTest">${t('takeTest')}</button></div>` : ''}
       ${consent.demo ? `<div class="hint demo-note">🎬 ${lang() === 'kk' ? 'Бұл демо-режим: дайын профиль «Айко».' : 'Это демо-режим: готовый профиль «Айко».'} <button class="btn outline" id="realStart">${lang() === 'kk' ? 'Шынымен бастау' : 'Начать по-настоящему'}</button></div>` : ''}
       ${p.skipped ? `<div class="hint">💡 ${t('skipNote')}</div>` : ''}
       <p class="muted">${t('helps')}:</p>
@@ -332,6 +334,7 @@ export function mountParent(root) {
     root.querySelectorAll('[data-interest]').forEach((b) => b.onclick = () => update('profile', (p) => ({ ...p, interest: b.dataset.interest })));
     if ($('meetCard')) fillMeetCard($('meetCard'), render);
     if ($('skipTest')) $('skipTest').onclick = () => set('profile', { format: 'mixed', steps: 1, quiet: true, warnChanges: true, calmPraise: true, moreTime: true, skipped: true, ts: Date.now() });
+    if ($('takeTest')) $('takeTest').onclick = () => { S.retake = true; S.answers = {}; render(); };
     if ($('retake')) $('retake').onclick = () => { S.retake = true; S.answers = {}; render(); };
     // камера
     if ($('camStart')) $('camStart').onclick = camStart;
