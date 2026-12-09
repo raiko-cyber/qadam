@@ -3,6 +3,7 @@
 import { t, lang, pick, langSwitch, bindLang } from './i18n.js';
 import { speak, stopSpeech } from './speech.js';
 import { mascotSVG } from './mascot.js';
+import { sayLetter, sayLetterWord, sayWhere } from './abc-say.js';
 
 const L = (ru, kk) => ({ ru, kk });
 // [буква, слово, картинка, где буква в слове: undefined — в начале, 'mid' — в середине/конце, 'sign' — знак без звука]
@@ -30,7 +31,7 @@ export function mountAbc(root) {
   const S = { alpha: lang() === 'kk' ? 'kk' : 'ru', mode: 'listen' };
   const letters = () => (S.alpha === 'kk' ? KK : RU);
   const $ = (s) => root.querySelector(s);
-  const voiceSay = (text) => speak({ ru: text, kk: text }, S.alpha, { quiet: true });
+  const voiceSay = (text) => speak({ ru: text, kk: text }, S.alpha, { slow: S.alpha === 'ru' });
 
   root.innerHTML = '<div class="meet abc"><header class="chead"><span class="logo">Қадам</span>' + langSwitch() + '<a class="btn restbtn" id="aBack" href="#child"></a></header>' +
     '<nav class="abcbar"><div class="seg" id="aAlpha"></div><div class="seg" id="aMode"></div></nav>' +
@@ -56,7 +57,7 @@ export function mountAbc(root) {
     if (kind === 'sign') { bubble(ch, pick(TX.sign)); voiceSay(S.alpha === 'kk' ? pick({ ru: TX.sign.kk, kk: TX.sign.kk }) : TX.sign.ru); return; }
     const w = word.charAt(0).toUpperCase() + word.slice(1);
     bubble(ch, w + (kind === 'mid' ? ' (' + pick(TX.mid) + ')' : ''), pic);
-    voiceSay(ch + '. ' + w + '.');
+    voiceSay(sayLetterWord(S.alpha, ch, word));
     hop();
   }
   function grid(onTap, subset) {
@@ -72,11 +73,11 @@ export function mountAbc(root) {
     const target = pool[Math.floor(Math.random() * pool.length)];
     const others = pool.filter((r) => r !== target).sort(() => Math.random() - 0.5).slice(0, 3);
     const opts = [target, ...others].sort(() => Math.random() - 0.5);
-    const ask = () => { bubble(target[0], pick(TX.where) + ' ' + target[0] + '?'); voiceSay((S.alpha === 'kk' ? TX.where.kk : TX.where.ru) + ' ' + target[0] + '?'); };
+    const ask = () => { bubble(target[0], pick(TX.where) + ' ' + target[0] + '?'); voiceSay(sayWhere(S.alpha, target[0])); };
     ask();
     grid((row, b) => {
-      if (row === target) { b.classList.add('picked'); hop(); bubble(row[0], pick(TX.yes) + ' ' + row[0] + '! ' + row[1].charAt(0).toUpperCase() + row[1].slice(1) + '.', row[2]); voiceSay(row[0] + '. ' + row[1].charAt(0).toUpperCase() + row[1].slice(1) + '.'); setTimeout(() => { if (S.mode === 'find') quiz(); }, 2600); }
-      else { bubble(row[0], pick(TX.thanks) + ' ' + row[0] + '. ' + pick(TX.where) + ' ' + target[0] + '?'); voiceSay(row[0] + '.'); }      // не ошибка — просто называем букву
+      if (row === target) { b.classList.add('picked'); hop(); bubble(row[0], pick(TX.yes) + ' ' + row[0] + '! ' + row[1].charAt(0).toUpperCase() + row[1].slice(1) + '.', row[2]); voiceSay(sayLetterWord(S.alpha, row[0], row[1])); setTimeout(() => { if (S.mode === 'find') quiz(); }, 2600); }
+      else { bubble(row[0], pick(TX.thanks) + ' ' + row[0] + '. ' + pick(TX.where) + ' ' + target[0] + '?'); voiceSay(sayLetter(S.alpha, row[0])).then(() => { if (S.mode === 'find' && $('.mplay').dataset.target === target[0]) voiceSay(sayWhere(S.alpha, target[0])); }); }      // не ошибка — просто называем букву
     }, opts);
     $('.mplay').dataset.target = target[0];
   }

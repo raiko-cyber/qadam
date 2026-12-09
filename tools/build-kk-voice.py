@@ -22,7 +22,7 @@ for t in texts:
     if os.path.exists(mp3): continue
     w = os.path.join(tmp, h + '.wav')
     with wave.open(w, 'wb') as wf:
-        voice.synthesize_wav(t, wf, syn_config=SynthesisConfig(speaker_id=5, length_scale=1.1))
+        voice.synthesize_wav(t, wf, syn_config=SynthesisConfig(speaker_id=5, length_scale=(1.45 if 'әрпі' in t else 1.1)))
     futs.append(pool.submit(enc, w, mp3))
 for f in futs: f.result()
 json.dump(manifest, open(os.path.join(out, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

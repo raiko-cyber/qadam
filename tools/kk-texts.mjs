@@ -1,6 +1,7 @@
 // Собирает все казахские фразы, которые Қадам может произнести, для озвучки заранее (голос ISSAI).
 // node tools/kk-texts.mjs > tools/kk-texts.json
 import fs from 'node:fs';
+import { sayLetter, sayLetterWord, sayWhere } from '../js/abc-say.js';
 const src = (f) => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
 const T = new Set(); const add = (s) => { s = String(s || '').trim(); if (s && /[а-яәғқңөұүһі]/i.test(s)) T.add(s); };
 const unq = (s) => s.slice(1, -1).replace(/\\'/g, "'");
@@ -27,7 +28,8 @@ const abc = src('abc.js');
 const kkRows = abc.slice(abc.indexOf('export const KK'), abc.indexOf('export const RU'));
 for (const m of kkRows.matchAll(/\['([^']+)', '([^']*)', '[^']*'(?:, '(\w+)')?\]/g)) {
   const [, ch, word, kind] = m;
-  add(ch + '.');
-  if (kind !== 'sign') { add(ch + '. ' + cap(word) + '.'); add('Әріп қайда: ' + ch + '?'); }
+  if (kind === 'sign') continue;
+  add(sayLetterWord('kk', ch, word)); add(sayWhere('kk', ch));
+  add(sayLetter('kk', ch));
 }
 process.stdout.write(JSON.stringify([...T], null, 1));
